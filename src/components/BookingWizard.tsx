@@ -949,7 +949,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
 
               </div>
 
-              {{/* Guest Count Selector moved to Step 2 */}
+              {/* Guest Count Selector moved to Step 2 */}
 
               {/* Dynamic 10+ Year Interactive Calendar */}
               <div className="border-2 border-[#C6A16B]/50 rounded-3xl p-4 sm:p-6 bg-[#FFF9F1] shadow-sm space-y-4">
