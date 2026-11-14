@@ -91,7 +91,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [guestIdNumber, setGuestIdNumber] = useState<string>('');
   const [phoneCountryCode, setPhoneCountryCode] = useState<string>('966');
   const [phoneLocal, setPhoneLocal] = useState<string>('');
-  const [guestCount, setGuestCount] = useState<number>(0);
+  const [guestCount, setGuestCount] = useState<number>(1);
   const [apartmentsCount, setApartmentsCount] = useState<number>(1);
   const [agreedToTerms, setAgreedToTerms] = useState<boolean>(true);
   const [validationError, setValidationError] = useState<string>('');
@@ -556,10 +556,6 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           : 'الفترة المختارة تحتوي على أيام محجوزة مسبقاً. يُرجى اختيار فترة متاحة للمتابعة.');
         return;
       }
-      if (guestCount === 0) {
-        showValidationError('يرجى اختيار عدد النزلاء والضيوف قبل المتابعة.');
-        return;
-      }
       setStep(2);
       return;
     }
@@ -953,7 +949,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
 
               </div>
 
-              /* Guest Count Selector moved to Step 2 */}
+              {{/* Guest Count Selector moved to Step 2 */}
 
               {/* Dynamic 10+ Year Interactive Calendar */}
               <div className="border-2 border-[#C6A16B]/50 rounded-3xl p-4 sm:p-6 bg-[#FFF9F1] shadow-sm space-y-4">
@@ -1348,6 +1344,48 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                       disabled={apartmentsCount >= 2}
                       className="w-7 h-7 rounded-lg flex items-center justify-center text-[#570A1B] hover:bg-[#F3E2CC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                       aria-label="زيادة عدد الشقق"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Guest Count Selector - Interactive */}
+              <div className="bg-[#FFF9F1] p-2.5 rounded-lg border-2 border-[#C6A16B]/60 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-7 h-7 rounded-lg bg-[#570A1B]/10 text-[#570A1B] flex items-center justify-center shrink-0">
+                      <Users className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <div className="font-alexandria font-bold text-xs text-[#570A1B]">عدد النزلاء والضيوف</div>
+                      <div className="text-[9px] text-[#3A2522]/70">السعة القصوى {selectedApartment.capacity} أشخاص</div>
+                    </div>
+                  </div>
+                  
+                  {/* Increment/Decrement Controls */}
+                  <div className="flex items-center gap-1 bg-white rounded-lg border border-[#C6A16B]/40 p-0.5 shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => setGuestCount(prev => Math.max(1, prev - 1))}
+                      disabled={guestCount <= 1}
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-[#570A1B] hover:bg-[#F3E2CC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      aria-label="تقليل عدد الضيوف"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    
+                    <div className="w-10 text-center">
+                      <span className="font-alexandria font-extrabold text-base text-[#570A1B]">{guestCount}</span>
+                    </div>
+                    
+                    <button
+                      type="button"
+                      onClick={() => setGuestCount(prev => Math.min(selectedApartment.capacity, prev + 1))}
+                      disabled={guestCount >= selectedApartment.capacity}
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-[#570A1B] hover:bg-[#F3E2CC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      aria-label="زيادة عدد الضيوف"
                     >
                       <Plus className="w-3 h-3" />
                     </button>
