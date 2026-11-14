@@ -37,7 +37,6 @@ import { db, doc, updateDoc, collection, query, where, orderBy, addDoc, writeBat
 import { uploadImage, deleteImage, listImages } from '../lib/supabase';
 import { downloadContractPDF, openGuestWhatsAppChat } from '../lib/contractPdf';
 import { LoadingScreen } from './LoadingScreen';
-import { AdminCalendarView } from './AdminCalendarView';
 
 // Helper to handle Firestore Timestamp
 const toDate = (date: any): Date => {
@@ -275,7 +274,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             await createNotification(booking.guestClientId, {
               type: 'booking_completed',
               title: '✅ انتهت إقامتك - شكراً لاختيارك رُقِيّ',
-              message: `عزيزي ${booking.guestName}،\n\nنود إعلامك بأن إقامتك في ${booking.apartmentName} (وحدة ${booking.apartmentNumber}) قد اكتملت بنجاح.\n\n📅 فترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n\nنأمل أن تكون قد استمتعت بإقامتك في شقق رُقِيّ الفندقية.\nنرحب بكم دائماً في أي وقت.\n\n📋 رقم الحجز: ${booking.bookingNumber}`,
+              message: `عزيزي ${booking.guestName}،\n\nنود إعلامك بأن إقامتك في ${booking.apartmentName} قد اكتملت بنجاح.\n\n📅 فترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n\nنأمل أن تكون قد استمتعت بإقامتك في شقق رُقِيّ الفندقية.\nنرحب بكم دائماً في أي وقت.\n\n📋 رقم الحجز: ${booking.bookingNumber}`,
               bookingId: bookingId,
               bookingNumber: booking.bookingNumber
             });
@@ -343,19 +342,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             notificationConfig = {
               type: 'booking_confirmed' as const,
               title: '✅ تم تأكيد حجزك!',
-              message: `أهلاً ${booking.guestName}،\n\nتم تأكيد حجزك رقم ${booking.bookingNumber} للشقة ${booking.apartmentName} (وحدة ${booking.apartmentNumber}).\n\n📅 فترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n💰 المبلغ: ${booking.totalAmount.toLocaleString('ar-SA')} ر.س\n\nيرجى التواصل مع المالك عبر واتساب لاستلام العقد الإلكتروني.\n\n📋 رقم الحجز للنسخ: ${booking.bookingNumber}`,
+              message: `أهلاً ${booking.guestName}،\n\nتم تأكيد حجزك رقم ${booking.bookingNumber} للشقة ${booking.apartmentName}.\n\n📅 فترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n💰 المبلغ: ${booking.totalAmount.toLocaleString('ar-SA')} ر.س\n\nيرجى التواصل مع المالك عبر واتساب لاستلام العقد الإلكتروني.\n\n📋 رقم الحجز للنسخ: ${booking.bookingNumber}`,
             };
           } else if (status === 'cancelled') {
             notificationConfig = {
               type: 'booking_cancelled' as const,
               title: '❌ تم إلغاء حجزك',
-              message: `عزيزي ${booking.guestName}،\n\nتم إلغاء حجزك رقم ${booking.bookingNumber} للشقة ${booking.apartmentName} (وحدة ${booking.apartmentNumber}).\n\n📅 فترة الإقامة الملغية: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n💰 المبلغ: ${booking.totalAmount.toLocaleString('ar-SA')} ر.س\n\nللاستفسار عن سبب الإلغاء، يرجى التواصل مع المالك مباشرة.\n\n📋 رقم الحجز للنسخ: ${booking.bookingNumber}`,
+              message: `عزيزي ${booking.guestName}،\n\nتم إلغاء حجزك رقم ${booking.bookingNumber} للشقة ${booking.apartmentName}.\n\n📅 فترة الإقامة الملغية: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n💰 المبلغ: ${booking.totalAmount.toLocaleString('ar-SA')} ر.س\n\nللاستفسار عن سبب الإلغاء، يرجى التواصل مع المالك مباشرة.\n\n📋 رقم الحجز للنسخ: ${booking.bookingNumber}`,
             };
           } else if (status === 'completed') {
             notificationConfig = {
               type: 'booking_completed' as const,
               title: '✅ انتهت إقامتك - شكراً لاختيارك رُقِيّ',
-              message: `عزيزي ${booking.guestName}،\n\nنود إعلامك بأن إقامتك في ${booking.apartmentName} (وحدة ${booking.apartmentNumber}) قد اكتملت بنجاح.\n\n📅 فترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n\nنأمل أن تكون قد استمتعت بإقامتك في شقق رُقِيّ الفندقية.\nنرحب بكم دائماً في أي وقت.\n\n📋 رقم الحجز: ${booking.bookingNumber}`,
+              message: `عزيزي ${booking.guestName}،\n\nنود إعلامك بأن إقامتك في ${booking.apartmentName} قد اكتملت بنجاح.\n\n📅 فترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\n\nنأمل أن تكون قد استمتعت بإقامتك في شقق رُقِيّ الفندقية.\nنرحب بكم دائماً في أي وقت.\n\n📋 رقم الحجز: ${booking.bookingNumber}`,
             };
           }
           
@@ -530,7 +529,6 @@ const handleDeleteImage = async (aptId: string, fileName: string) => {
           batch.set(docRef, {
             name: apt.name,
             pricePerNight: apt.pricePerNight,
-            number: apt.number,
             depositAmount: apt.depositAmount,
             capacity: apt.capacity,
             area: apt.area,
@@ -556,7 +554,7 @@ const handleDeleteImage = async (aptId: string, fileName: string) => {
       `👤 المستأجر: ${booking.guestName}`,
       `🆔 الهوية: ${booking.guestIdNumber}`,
       `📱 الجوال: ${booking.guestPhone}`,
-      `🏠 الشقة: ${booking.apartmentName} (وحدة ${booking.apartmentNumber})`,
+      `🏠 الشقة: ${booking.apartmentName}`,
       `📅 الوصول: ${booking.checkInDate} (4:00 مساءً)`,
       `📅 المغادرة: ${booking.checkOutDate} (1:00 ظهراً)`,
       `🌙 المدة: ${booking.nights} ليالٍ`,
@@ -592,7 +590,7 @@ const handleDeleteImage = async (aptId: string, fileName: string) => {
           clientId: booking.guestClientId,
           type: 'booking_deleted',
           title: 'تم حذف حجزك',
-          message: `عزيزي ${booking.guestName}،\n\nتم حذف حجزك رقم ${booking.bookingNumber} للشقة ${booking.apartmentName} (وحدة ${booking.apartmentNumber}) من قبل الإدارة.\n\nفترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\nالمبلغ: ${booking.totalAmount.toLocaleString('ar-SA')} ر.س\n\nلأي استفسار، يرجى التواصل معنا عبر واتساب.\n\n📋 رقم الحجز: ${booking.bookingNumber}`,
+          message: `عزيزي ${booking.guestName}،\n\nتم حذف حجزك رقم ${booking.bookingNumber} للشقة ${booking.apartmentName} من قبل الإدارة.\n\nفترة الإقامة: من ${booking.checkInDate} إلى ${booking.checkOutDate}\nالمبلغ: ${booking.totalAmount.toLocaleString('ar-SA')} ر.س\n\nلأي استفسار، يرجى التواصل معنا عبر واتساب.\n\n📋 رقم الحجز: ${booking.bookingNumber}`,
           bookingId: booking.id,
           bookingNumber: booking.bookingNumber,
           read: false,
@@ -617,11 +615,11 @@ const handleDeleteImage = async (aptId: string, fileName: string) => {
 
 const handleExportBookings = () => {
     const csvContent = [
-      ['رقم الحجز', 'اسم المستأجر', 'الشقة', 'الوصول', 'المغادرة', 'ليالي', 'المبلغ', 'الحالة', 'تاريخ الإنشاء'].join(','),
+      ['رقم الحجز', 'اسم المستأجر', 'عدد الشقق', 'الوصول', 'المغادرة', 'ليالي', 'المبلغ', 'الحالة', 'تاريخ الإنشاء'].join(','),
       ...bookings.map(b => [
         b.bookingNumber,
         b.guestName,
-        b.apartmentName,
+        b.apartmentsCount === 2 ? '2' : '1',
         b.checkInDate,
         b.checkOutDate,
         b.nights.toString(),
@@ -702,7 +700,6 @@ const handleExportBookings = () => {
             { id: 'bookings', label: `إدارة الحجوزات (${bookings.length})`, icon: FileText },
             { id: 'apartments', label: 'إدارة وتعديل الشقق', icon: Building2 },
             { id: 'calendar-pricing', label: 'إدارة التقويم والأسعار', icon: Calendar },
-            { id: 'calendar', label: 'تقويم الحجوزات الشهري', icon: Calendar },
           ].map(tab => (
             <button
               key={tab.id}
@@ -918,14 +915,14 @@ const handleExportBookings = () => {
                 </button>
               </div>
 
-              {bookings.length === 0 ? (
+{bookings.length === 0 ? (
                 <div className="text-center py-12 text-[#3A2522]/60">
                   <FileText className="w-12 h-12 mx-auto mb-3 text-[#C6A16B]/50" />
                   <p className="font-alexandria text-sm">لا توجد حجوزات بعد</p>
                   <p className="text-[11px] mt-1">ستظهر الحجوزات الجديدة هنا فوراً</p>
                 </div>
               ) : (
-                <div className="divide-y divide-[#C6A16B]/20">
+                <>
                   {bookings.slice(0, 5).map(b => (
                     <div key={b.id} className="py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
                       <div>
@@ -950,10 +947,10 @@ const handleExportBookings = () => {
                       </div>
                     </div>
                   ))}
-                </div>
+</>
               )}
-            </div>
 
+            </div>
           </div>
         )}
 
@@ -970,9 +967,15 @@ const handleExportBookings = () => {
             </div>
             <div className="bg-[#FFF9F1] rounded-2xl border border-[#C6A16B] shadow-xl overflow-hidden">
               {/* Mobile Card View */}
-              {/* Mobile Card View */}
               <div className="lg:hidden divide-y divide-[#C6A16B]/20">
-                {bookings.map(b => (
+                {bookings.length === 0 ? (
+                  <div className="text-center py-12 text-[#3A2522]/60">
+                    <FileText className="w-12 h-12 mx-auto mb-3 text-[#C6A16B]/50" />
+                    <p className="font-alexandria text-sm">لا توجد حجوزات بعد</p>
+                    <p className="text-[11px] mt-1">ستظهر الحجوزات الجديدة هنا فوراً</p>
+                  </div>
+                ) : (
+                  bookings.map(b => (
                   <div key={b.id} className="p-4 space-y-3 bg-white/50 hover:bg-[#F3E2CC]/30 transition-colors">
                     <div className="flex items-start justify-between gap-3">
                       <span className="font-mono font-bold text-[#570A1B] pt-0.5">{b.bookingNumber}</span>
@@ -1003,7 +1006,7 @@ const handleExportBookings = () => {
                       <div className="flex items-center gap-2"><User className="w-3.5 h-3.5 text-[#C6A16B] shrink-0" /><span className="font-bold">{b.guestName}</span></div>
                       <div className="flex items-center gap-2 text-[#3A2522]/60"><Phone className="w-3.5 h-3.5 text-[#C6A16B] shrink-0" /><span className="font-mono">{b.guestPhone}</span></div>
                       <div className="flex items-center gap-2 text-[#3A2522]/60"><ShieldCheck className="w-3.5 h-3.5 text-[#C6A16B] shrink-0" /><span className="font-mono dir-ltr">{b.guestIdNumber}</span></div>
-                      <div className="flex items-center gap-2"><Building2 className="w-3.5 h-3.5 text-[#C6A16B] shrink-0" /><span>{b.apartmentNumber === '01' ? 'شقة 01 (الملكي)' : 'شقة 02 (التنفيذي)'}</span></div>
+                      <div className="flex items-center gap-2"><Building2 className="w-3.5 h-3.5 text-[#C6A16B] shrink-0" /><span>{b.apartmentsCount === 2 ? 'شقتان' : 'شقة واحدة'}</span></div>
                       <div className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5 text-[#C6A16B] shrink-0" /><span className="font-mono">{b.checkInDate}</span> إلى <span className="font-mono">{b.checkOutDate}</span><span className="text-[#3A2522]/50">({b.nights} ليالٍ)</span></div>
                       <div className="flex items-center gap-2"><DollarSign className="w-3.5 h-3.5 text-[#C6A16B] shrink-0" /><span className="font-bold text-[#570A1B]">{b.totalAmount.toLocaleString('ar-SA')} ر.س</span></div>
                     </div>
@@ -1055,17 +1058,25 @@ const handleExportBookings = () => {
                         {deletingBookingId === b.id ? (<><Loader2 className="w-3.5 h-3.5 animate-spin" /><span>جاري الحذف...</span></>) : (<><Trash2 className="w-3.5 h-3.5" /><span>حذف</span></>)}
                       </button>
                     </div>
-                  </div>
-                ))}
+</div>
+                  )))
+                }
               </div>
               {/* Desktop Table View */}
               <div className="hidden lg:block overflow-x-auto">
-                <table className="w-full text-xs text-right border-collapse">
+                {bookings.length === 0 ? (
+                  <div className="text-center py-12 text-[#3A2522]/60">
+                    <FileText className="w-12 h-12 mx-auto mb-3 text-[#C6A16B]/50" />
+                    <p className="font-alexandria text-sm">لا توجد حجوزات بعد</p>
+                    <p className="text-[11px] mt-1">ستظهر الحجوزات الجديدة هنا فوراً</p>
+                  </div>
+                ) : (
+                  <table className="w-full text-xs text-right border-collapse">
                   <thead>
                     <tr className="bg-[#570A1B] text-[#FFF9F1] font-alexandria">
                       <th className="p-3.5">رقم الحجز</th>
                       <th className="p-3.5">اسم المستأجر</th>
-                      <th className="p-3.5">الشقة</th>
+                      <th className="p-3.5">عدد الشقق</th>
                       <th className="p-3.5">فترة الإقامة</th>
                       <th className="p-3.5">المبلغ</th>
                       <th className="p-3.5">الحالة</th>
@@ -1086,7 +1097,7 @@ const handleExportBookings = () => {
                           <div className="text-[10px] text-[#3A2522]/50 font-mono dir-ltr">{b.guestIdNumber}</div>
                         </td>
                         <td className="p-3.5 font-medium">
-                          {b.apartmentNumber === '01' ? 'شقة 01 (الملكي)' : 'شقة 02 (التنفيذي)'}
+                          {b.apartmentsCount === 2 ? '2' : '1'}
                         </td>
                         <td className="p-3.5">
                           <span className="font-mono">{b.checkInDate}</span> إلى <span className="font-mono">{b.checkOutDate}</span>
@@ -1169,8 +1180,9 @@ const handleExportBookings = () => {
                         </td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
+</tbody>
+                  </table>
+                )}
               </div>
             </div>
           </div>
@@ -1182,7 +1194,7 @@ const handleExportBookings = () => {
           <div className="space-y-6 text-right">
             <div>
               <h2 className="font-alexandria font-bold text-xl text-[#570A1B]">إدارة التقويم والأسعار</h2>
-              <p className="text-xs text-[#3A2522]/80 mt-1">إغلاق/فتح الشقق لفترات محددة وتحديد أسعار مخصصة حسب التاريخ. التحديثات تظهر فوراً في تقويم الحجز.</p>
+              <p className="text-xs text-[#3A2522]/80 mt-1">إغلاق/فتح التواريخ لفترات محددة وتحديد أسعار مخصصة حسب التاريخ. التحديثات تظهر فوراً في تقويم الحجز.</p>
             </div>
 
             {calendarMsg && (
@@ -1190,23 +1202,6 @@ const handleExportBookings = () => {
                 {calendarMsg.text}
               </div>
             )}
-
-            <div className="bg-[#FFF9F1] p-4 sm:p-5 rounded-2xl border border-[#C6A16B] shadow-md space-y-3">
-              <label className="block text-xs font-bold text-[#570A1B]">اختر الشقة للإدارة</label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                {APARTMENTS.map(apt => (
-                  <button
-                    key={apt.id}
-                    type="button"
-                    onClick={() => { setCalendarAptId(apt.id); setCalendarMsg(null); }}
-                    className={`flex-1 px-4 py-3 rounded-xl border-2 text-sm font-alexandria font-bold transition-all ${calendarAptId === apt.id ? 'bg-[#570A1B] text-[#FFF9F1] border-[#C6A16B]' : 'bg-white text-[#570A1B] border-[#C6A16B]/40 hover:border-[#C6A16B]'}`}
-                  >
-                    {apt.name} <span className="text-xs font-normal opacity-80">(أساسي: {apt.pricePerNight.toLocaleString('ar-SA')} ر.س/ليلة)</span>
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-[#3A2522]/70">اليوم المغلق إدارياً يظهر كـ <strong className="text-amber-700">«مغلق»</strong> (برتقالي) ولا يمكن حجزه، بينما المحجوز يظهر <strong className="text-red-700">«محجوز»</strong>.</p>
-            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-[#FFF9F1] p-5 rounded-2xl border border-[#C6A16B] shadow-lg space-y-4">
@@ -1307,11 +1302,6 @@ const handleExportBookings = () => {
           </div>
         )}
 
-        {/* TAB: CALENDAR VIEW */}
-        {activeTab === 'calendar' && (
-          <AdminCalendarView onBack={() => setActiveTab('overview')} />
-        )}
-
         {activeTab === 'apartments' && (
           <div className="space-y-6">
             <div className="text-right">
@@ -1331,7 +1321,6 @@ const handleExportBookings = () => {
                 >
                   <div className="flex items-center justify-between border-b border-[#C6A16B]/30 pb-3">
                     <div>
-                      <span className="text-xs text-[#C6A16B] font-bold">شقة رقم {apt.number}</span>
                       <h3 className="font-alexandria font-bold text-lg text-[#570A1B]">
                         {apt.name}
                       </h3>
@@ -1582,7 +1571,7 @@ const handleExportBookings = () => {
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#3A2522]/70">الشقة:</span>
-                    <span className="font-medium text-[#570A1B]">{deleteBookingModal.booking.apartmentName} (وحدة {deleteBookingModal.booking.apartmentNumber})</span>
+                    <span className="font-medium text-[#570A1B]">{deleteBookingModal.booking.apartmentName}</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#3A2522]/70">فترة الإقامة:</span>

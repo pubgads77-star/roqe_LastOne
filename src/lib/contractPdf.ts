@@ -9,14 +9,13 @@ import contractLogo from '../assets/images/contract-logo.png';
 interface ContractData {
   bookingNumber: string;
   contractDate: string;
-  bookingSource: string;
+  apartmentsCount: number;
   ownerName: string;
   logoUrl: string;
   tenantName: string;
   tenantPhone: string;
   tenantIdNumber: string;
   guestsCount: number;
-  apartmentNumber: string;
   checkInDate: string;
   checkOutDate: string;
   rentType: string;
@@ -61,10 +60,6 @@ const formatShortDateSafe = (dateStr: string): string => {
   return d.toLocaleDateString('ar-SA', { year: 'numeric', month: '2-digit', day: '2-digit' });
 };
 
-const getBookingSource = (booking: Booking): string => {
-  return 'الحجز الإلكتروني عبر الموقع';
-};
-
 const buildContractData = (booking: Booking): ContractData => {
   const paymentStatusText =
     booking.paymentStatus === 'paid'
@@ -74,14 +69,13 @@ const buildContractData = (booking: Booking): ContractData => {
   return {
     bookingNumber: safeValue(booking.bookingNumber),
     contractDate: formatDateSafe(new Date().toISOString()),
-    bookingSource: getBookingSource(booking),
+    apartmentsCount: typeof booking.apartmentsCount === 'number' ? booking.apartmentsCount : 1,
     ownerName: escapeHtml(SITE_INFO.ownerName || 'المالك/احمد الحارثي'),
     logoUrl: contractLogo,
     tenantName: safeValue(booking.guestName),
     tenantPhone: safeValue(booking.guestPhone),
     tenantIdNumber: safeValue(booking.guestIdNumber),
     guestsCount: typeof booking.guestCount === 'number' ? booking.guestCount : 0,
-    apartmentNumber: safeValue(booking.apartmentNumber),
     checkInDate: formatShortDateSafe(booking.checkInDate),
     checkOutDate: formatShortDateSafe(booking.checkOutDate),
     rentType: 'يومي',
@@ -242,9 +236,9 @@ const buildContractHtml = (data: ContractData): string => {
             <td class="field-en">Contract Date</td>
           </tr>
           <tr>
-            <td class="field-ar">مصدر الحجز</td>
-            <td class="value">${data.bookingSource}</td>
-            <td class="field-en">Booking Source</td>
+            <td class="field-ar">عدد الشقق</td>
+            <td class="value">${data.apartmentsCount}</td>
+            <td class="field-en">Apartments</td>
           </tr>
           <tr>
             <td class="field-ar">حالة الدفع</td>
@@ -288,7 +282,6 @@ const buildContractHtml = (data: ContractData): string => {
       <table class="reservation-table">
         <thead>
           <tr>
-            <th>رقم الشقة <span class="en">Unit No.</span></th>
             <th>من <span class="en">From</span></th>
             <th>إلى <span class="en">To</span></th>
             <th>نوع الإيجار <span class="en">Rent Type</span></th>
@@ -297,7 +290,6 @@ const buildContractHtml = (data: ContractData): string => {
         </thead>
         <tbody>
           <tr>
-            <td>${data.apartmentNumber}</td>
             <td>${data.checkInDate}</td>
             <td>${data.checkOutDate}</td>
             <td>${data.rentType}</td>

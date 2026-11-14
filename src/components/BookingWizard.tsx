@@ -91,7 +91,8 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [guestIdNumber, setGuestIdNumber] = useState<string>('');
   const [phoneCountryCode, setPhoneCountryCode] = useState<string>('966');
   const [phoneLocal, setPhoneLocal] = useState<string>('');
-  const [guestCount, setGuestCount] = useState<number>(2);
+  const [guestCount, setGuestCount] = useState<number>(0);
+  const [apartmentsCount, setApartmentsCount] = useState<number>(1);
   const [agreedToTerms, setAgreedToTerms] = useState<boolean>(true);
   const [validationError, setValidationError] = useState<string>('');
 
@@ -454,7 +455,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
 
 ========================
 🏠 تفاصيل الوحدة:
-• الشقة: ${booking.apartmentName} (وحدة ${booking.apartmentNumber})
+• عدد الشقق: ${booking.apartmentsCount || 1}
 • الوصول: ${formattedDate(booking.checkInDate)} (4:00 مساءً)
 • المغادرة: ${formattedDate(booking.checkOutDate)} (1:00 ظهراً)
 • المدة: ${booking.nights} ليالٍ
@@ -497,21 +498,21 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
       bookingNumber,
       apartmentId: selectedApartment.id,
       apartmentName: selectedApartment.name,
-      apartmentNumber: selectedApartment.number,
       guestName,
       guestIdNumber,
       guestPhone: fullGuestPhone,
       guestEmail: '',
       guestCount,
+      apartmentsCount,
       checkInDate: checkIn,
       checkOutDate: checkOut,
       nights,
       pricePerNight: hasCustomPricing ? effectiveAvgPricePerNight : basePricePerNight,
-      subtotal: totalAmount,
+      subtotal: totalAmount * apartmentsCount,
       serviceFee: 0,
       deposit: 0,
-      totalAmount,
-      notes: `[الدفع: تحويل بنكي - مصرف الراجحي السعودي]`,
+      totalAmount: totalAmount * apartmentsCount,
+      notes: `[الدفع: تحويل بنكي - مصرف الراجحي السعودي] [عدد الشقق: ${apartmentsCount}]`,
       status: 'pending',
       createdAt: new Date().toISOString(),
       guestClientId: clientId
@@ -570,11 +571,15 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         return;
       }
       if (!guestIdNumber.trim() || guestIdNumber.length < 8) {
-        showValidationError('يرجى كتابة رقم الهوية الوطنية أو الإقامة أو جواز السفر بشكل صحيح لإصدار العقد الإلكتروني.');
+        showValidationError('يرجى كتابة رقم الهوية الوطنية بشكل صحيح لإصدار العقد الإلكتروني.');
         return;
       }
       if (!normalizedPhoneLocal || normalizedPhoneLocal.length < 6) {
         showValidationError('يرجى اختيار مفتاح الدولة وإدخال رقم الجوال الصحيح للتواصل وتأكيد الحجز.');
+        return;
+      }
+      if (guestCount === 0) {
+        showValidationError('اختر عدد الضيوف');
         return;
       }
 
@@ -621,7 +626,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
 
         const nextBooking = {
           ...createdBooking,
-          clientId: createdBooking.guestClientId || clientId
+          clientId: createdBooking.guestClientId || getOrCreateClientId()
         };
         setFinalizedBooking(nextBooking);
         setBookingFinalized(true);
@@ -673,7 +678,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   };
 
   const stepsList = [
-    { num: 1, title: 'الشقة والتواريخ', icon: <Building2 className="w-4 h-4" /> },
+    { num: 1, title: 'التواريخ', icon: <CalendarIcon className="w-4 h-4" /> },
     { num: 2, title: 'بيانات المستأجر', icon: <User className="w-4 h-4" /> },
     { num: 3, title: 'دفع مصرف الراجحي', icon: <Wallet className="w-4 h-4" /> },
   ];
@@ -805,67 +810,13 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         {step === 1 && (
           <div className="space-y-6">
             
-            {/* Apartment Selection (2 Luxury Cards, Mobile-First) */}
-            <div className="bg-[#FFF9F1] p-5 sm:p-7 rounded-3xl border border-[#C6A16B] shadow-md space-y-4 text-right">
-              <div className="flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-[#C6A16B]" />
-                <h2 className="font-alexandria font-bold text-base sm:text-lg text-[#570A1B]">
-                  1. اختر الشقة المطلوبة
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {apartmentsSource.map(apt => {
-                  const isSelected = apt.id === selectedAptId;
-                  return (
-                    <div
-                      key={apt.id}
-                      onClick={() => setSelectedAptId(apt.id)}
-                      className={`p-4 sm:p-5 rounded-2xl border-2 transition-all cursor-pointer relative ${
-                        isSelected 
-                          ? 'bg-[#570A1B] text-[#FFF9F1] border-[#C6A16B] shadow-md scale-[1.01]' 
-                          : 'bg-[#F3E2CC]/40 text-[#3A2522] border-[#C6A16B]/60 hover:border-[#570A1B]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full leading-normal ${
-                          isSelected ? 'bg-[#FFF9F1]/20 text-[#C6A16B]' : 'bg-[#570A1B]/10 text-[#570A1B]'
-                        }`}>
-                          {apt.area} م² · صالة ومطبخ · غرفة ماستر + غرفة بسريرين مفردة · 2 حمامات
-                        </span>
-                        <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                          isSelected ? 'bg-[#C6A16B] text-[#570A1B]' : 'bg-[#FFF9F1] text-[#570A1B]'
-                        }`}>
-                          {apt.number}
-                        </span>
-                      </div>
-
-                      <h3 className={`font-alexandria font-bold text-base ${isSelected ? 'text-[#FFF9F1]' : 'text-[#570A1B]'}`}>
-                        {apt.name}
-                      </h3>
-                      <p className={`text-xs mt-1 ${isSelected ? 'text-[#F3E2CC]/80' : 'text-[#3A2522]/70'}`}>
-                        {apt.tagline}
-                      </p>
-
-                      <div className="mt-3 pt-3 border-t border-[#C6A16B]/30 flex items-center justify-between text-xs">
-                        <span className={isSelected ? 'text-[#F3E2CC]/80' : 'text-[#3A2522]/70'}>سعر الليلة:</span>
-                        <span className={`font-alexandria font-bold text-sm ${isSelected ? 'text-[#C6A16B]' : 'text-[#570A1B]'}`}>
-                          {apt.pricePerNight.toLocaleString('ar-SA')} ر.س
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Dates & Calendar Selection (Mobile Optimized) */}
             <div className="bg-[#FFF9F1] p-5 sm:p-7 rounded-3xl border border-[#C6A16B] shadow-md space-y-5 text-right">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <CalendarIcon className="w-5 h-5 text-[#C6A16B]" />
                   <h2 className="font-alexandria font-bold text-base sm:text-lg text-[#570A1B]">
-                    2. حدد تواريخ الإقامة (الوصول والمغادرة)
+                    1. حدد تواريخ الإقامة (الوصول والمغادرة)
                   </h2>
                 </div>
                 <span className="text-xs text-[#3A2522]/70 font-light">
@@ -1003,7 +954,10 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               </div>
 
               {/* Guest Count Selector - Interactive */}
-              <div className="bg-[#FFF9F1] p-2.5 rounded-lg border-2 border-[#C6A16B]/60 shadow-sm">
+              <div className="bg-[#FFF9F1] p-2.5 rounded-lg border-2 border-[#C6A16B]/60 shadow-sm" style={{
+                animation: 'border-pulse 3s ease-in-out infinite',
+                borderColor: '#570A1B'
+              }}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <div className="w-7 h-7 rounded-lg bg-[#570A1B]/10 text-[#570A1B] flex items-center justify-center shrink-0">
@@ -1053,7 +1007,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                     <div className="flex items-center gap-2">
                       <CalendarIcon className="w-4 h-4 text-[#C6A16B]" />
                       <span className="font-alexandria font-bold text-xs sm:text-sm text-[#570A1B]">
-                        تقويم التوفر لـ {selectedApartment.name}
+                        تقويم التوفر لـلشقق
                       </span>
                     </div>
 
@@ -1336,7 +1290,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               {/* National ID / Iqama */}
               <div>
                 <label className="block text-xs font-alexandria font-bold text-[#570A1B] mb-1.5">
-                  رقم الهوية الوطنية / الإقامة / جواز السفر *
+                  رقم الهوية الوطنية *
                 </label>
                 <div className="relative">
                   <input
@@ -1344,15 +1298,12 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                     required
                     value={guestIdNumber}
                     onChange={e => setGuestIdNumber(e.target.value)}
-                    placeholder="10XXXXXXXX أو 20XXXXXXXX"
+                    placeholder="10XXXXXXXX"
                     className="w-full bg-white text-[#241411] border border-[#C6A16B] rounded-xl py-3 px-4 text-xs sm:text-sm font-mono font-medium focus:outline-none focus:ring-2 focus:ring-[#570A1B]"
                     dir="ltr"
                   />
                   <ShieldCheck className="w-4 h-4 text-[#C6A16B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 </div>
-                <span className="text-[10px] text-[#3A2522]/60 mt-1 block">
-                  مطلوب إلزامياً بموجب أنظمة وزارة السياحة والهيئة العامة للعقار.
-                </span>
               </div>
 
               {/* Phone */}
@@ -1401,6 +1352,48 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                     <span className="font-mono text-xs sm:text-sm font-bold text-[#570A1B] tracking-wide" dir="ltr">
                       {fullGuestPhone || `+${phoneCountryCode}`}
                     </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Number of Apartments Selector */}
+              <div className="bg-[#FFF9F1] p-2.5 rounded-lg border-2 border-[#C6A16B]/60 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-7 h-7 rounded-lg bg-[#570A1B]/10 text-[#570A1B] flex items-center justify-center shrink-0">
+                      <Building2 className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <div className="font-alexandria font-bold text-xs text-[#570A1B]">عدد الشقق</div>
+                      <div className="text-[9px] text-[#3A2522]/70">حد أقصى شقتين</div>
+                    </div>
+                  </div>
+                  
+                  {/* Increment/Decrement Controls */}
+                  <div className="flex items-center gap-1 bg-white rounded-lg border border-[#C6A16B]/40 p-0.5 shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => setApartmentsCount(prev => Math.max(1, prev - 1))}
+                      disabled={apartmentsCount <= 1}
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-[#570A1B] hover:bg-[#F3E2CC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      aria-label="تقليل عدد الشقق"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    
+                    <div className="w-10 text-center">
+                      <span className="font-alexandria font-extrabold text-base text-[#570A1B]">{apartmentsCount}</span>
+                    </div>
+                    
+                    <button
+                      type="button"
+                      onClick={() => setApartmentsCount(prev => Math.min(2, prev + 1))}
+                      disabled={apartmentsCount >= 2}
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-[#570A1B] hover:bg-[#F3E2CC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      aria-label="زيادة عدد الشقق"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
                   </div>
                 </div>
               </div>

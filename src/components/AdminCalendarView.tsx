@@ -76,6 +76,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({ onBack }) 
   const [monthView, setMonthView] = useState<number>(new Date().getMonth());
   const [yearView, setYearView] = useState<number>(new Date().getFullYear());
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [indexError, setIndexError] = useState<string | null>(null);
 
   const apt = APARTMENTS.find(a => a.id === selectedAptId);
   const currentYear = yearView;
@@ -90,12 +91,14 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({ onBack }) 
       setBookingsLoading(false);
       setAptLoading(false);
       setAptLoadStart(null);
+      setIndexError(null);
       return;
     }
 
     setAptLoading(true);
     setAptLoadStart(Date.now());
     setBookingsLoading(true);
+    setIndexError(null);
 
     const q = query(
       collection(db, 'bookings'),
@@ -112,7 +115,6 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({ onBack }) 
           bookingNumber: d.bookingNumber || doc.id,
           apartmentId: d.apartmentId || '',
           apartmentName: d.apartmentName || '',
-          apartmentNumber: d.apartmentNumber || '',
           guestName: d.guestName || '',
           guestIdNumber: d.guestIdNumber || '',
           guestPhone: d.guestPhone || '',
@@ -140,8 +142,13 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({ onBack }) 
       const elapsed = Date.now() - (aptLoadStart || 0);
       const remaining = Math.max(0, MIN_LOAD_MS - elapsed);
       setTimeout(() => setAptLoading(false), remaining);
-    }, (err) => {
+    }, (err: any) => {
       console.error('Calendar bookings error:', err);
+      // Check if it's an index error
+      if (err?.code === 'failed-precondition' || err?.message?.includes('index') || err?.message?.includes('Index')) {
+        const indexUrl = `https://console.firebase.google.com/v1/r/project/roqi-apartments/firestore/indexes?create_composite=ClBwcm9qZWN0cy9yb3FpLWFwYXJ0bWVudHMvZGF0YWJhc2VzLyhkZWZhdWx0KS9jb2xsZWN0aW9uR3JvdXBzL2Jvb2tpbmdzL2luZGV4ZXMvXxABGg8KC2FwYXJ0bWVudElkEAEaDwoLY2hlY2tJbkRhdGUQARoMCghfX25hbWVfXxAB`;
+        setIndexError(`يتطلب هذا الاستعلام فهرساً في Firestore. <a href="${indexUrl}" target="_blank" rel="noopener noreferrer" className="underline text-[#C6A16B] hover:text-[#570A1B]">اضغط هنا لإنشاء الفهرس</a>`);
+      }
       setBookings([]);
       setBookingsLoading(false);
       setAptLoading(false);
@@ -397,6 +404,30 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({ onBack }) 
           </div>
         </div>
 
+        {indexError && (
+          <div className="bg-red-50 border border-red-300 rounded-xl p-4 text-right">
+            <div className="flex items-center gap-2 text-red-800 mb-2">
+              <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+              <span className="font-alexandria font-bold text-sm">يتطلب فهرس في Firestore</span>
+            </div>
+            <p className="text-sm text-red-700 mb-3">
+              لعرض الحجوزات في التقويم، يلزم إنشاء فهرس مركب في Firestore.
+            </p>
+            <a
+              href="https://console.firebase.google.com/v1/r/project/roqi-apartments/firestore/indexes?create_composite=ClBwcm9qZWN0cy9yb3FpLWFwYXJ0bWVudHMvZGF0YWJhc2VzLyhkZWZhdWx0KS9jb2xsZWN0aW9uR3JvdXBzL2Jvb2tpbmdzL2luZGV4ZXMvXxABGg8KC2FwYXJ0bWVudElkEAEaDwoLY2hlY2tJbkRhdGUQARoMCghfX25hbWVfXxAB"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-alexandria font-bold rounded-lg transition-colors"
+            >
+              <span>إنشاء الفهرس في Firebase Console</span>
+              <ChevronLeft className="w-4 h-4" />
+            </a>
+            <p className="text-xs text-red-600 mt-2">
+              بعد إنشاء الفهرس، سيستغرق بضع دقائق ليصبح نشطاً، ثم أعد تحميل الصفحة.
+            </p>
+          </div>
+        )}
+
         <div className="bg-[#FFF9F1] rounded-2xl border border-[#C6A16B] shadow-lg overflow-hidden">
           <div className="grid grid-cols-7 bg-[#C6A16B]/10">
             {ARABIC_DAYS_SHORT.map((day, i) => (
@@ -536,7 +567,7 @@ export const AdminCalendarView: React.FC<AdminCalendarViewProps> = ({ onBack }) 
               </div>
               <div className="p-3 bg-[#F3E2CC]/40 rounded-xl border border-[#C6A16B]/20 space-y-0.5">
                 <span className="text-[9px] text-[#3A2522]/60 font-bold">الشقة</span>
-                <span className="font-bold text-sm text-[#570A1B]">{selectedBooking.apartmentName} (وحدة {selectedBooking.apartmentNumber})</span>
+                <span className="font-bold text-sm text-[#570A1B]">{selectedBooking.apartmentName}</span>
               </div>
               <div className="p-3 bg-[#F3E2CC]/40 rounded-xl border border-[#C6A16B]/20 space-y-0.5">
                 <span className="text-[9px] text-[#3A2522]/60 font-bold">تاريخ الوصول</span>

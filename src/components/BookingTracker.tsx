@@ -246,7 +246,7 @@ export const BookingTracker: React.FC<BookingTrackerProps> = ({ isOpen, onClose 
                     <span>تفاصيل الإقامة</span>
                   </h4>
                   <div className="grid grid-cols-2 gap-3">
-                    <BookingInfoCard icon={MapPin} label="الشقة" value={`${booking.apartmentName} (${booking.apartmentNumber})`} />
+                    <BookingInfoCard icon={MapPin} label="الشقة" value={booking.apartmentName} />
                     <BookingInfoCard icon={Calendar} label="الوصول" value={formatCheckinTime(booking.checkInDate)} />
                     <BookingInfoCard icon={Calendar} label="المغادرة" value={formatCheckoutTime(booking.checkOutDate)} />
                     <BookingInfoCard icon={Users} label="الضيوف" value={`${booking.guestCount} شخص`} />

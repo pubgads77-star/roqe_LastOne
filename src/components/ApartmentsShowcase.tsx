@@ -20,7 +20,8 @@ import {
   ArrowRight,
   ZoomIn,
   Crown,
-  Home
+  Home,
+  Building2
 } from 'lucide-react';
 import { APARTMENTS, Apartment, SITE_INFO } from '../data/apartmentsData';
 import { ImageLightboxModal } from './ImageLightboxModal';
@@ -158,7 +159,7 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
                 <span>شقق رُقِيّ الفندقية الفاخرة · الطائف</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#570A1B]">
-                اختر الشقة لاستعراض تفاصيلها
+                اضغط على الشقة لاستعراض تفاصيلها
               </h1>
               <div className="w-16 h-1 bg-[#C6A16B] mx-auto rounded-full"></div>
               <p className="text-sm sm:text-base md:text-lg text-[#261513] font-medium leading-relaxed max-w-2xl mx-auto">
@@ -189,9 +190,9 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
                         </span>
                       </div>
 
-                      {/* Top-Left: Solid Burgundy Circle with Number */}
+                      {/* Top-Left: Solid Burgundy Circle with Logo */}
                       <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#610B1C] text-[#FFF4E4] flex items-center justify-center font-alexandria font-bold text-sm sm:text-base shadow-xs border border-[#C6A16B]/30 group-hover:scale-105 transition-transform shrink-0">
-                        {apt.number}
+                        <Building2 className="w-5 h-5" />
                       </div>
                     </div>
 
@@ -201,7 +202,7 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
                         {apt.name}
                       </h2>
                       <p className="text-xs text-[#6C524C] font-normal leading-relaxed">
-                        فاخره استثنائية مناسبة
+                        شقة فاخرة استثنائية مناسبة
                       </p>
                     </div>
 

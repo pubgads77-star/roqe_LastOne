@@ -42,7 +42,6 @@ export function useApartmentBookings(apartmentId: string | null): UseApartmentBo
           bookingNumber: data.bookingNumber || doc.id,
           apartmentId: data.apartmentId || '',
           apartmentName: data.apartmentName || '',
-          apartmentNumber: data.apartmentNumber || '',
           guestName: data.guestName || '',
           guestIdNumber: data.guestIdNumber || '',
           guestPhone: data.guestPhone || '',

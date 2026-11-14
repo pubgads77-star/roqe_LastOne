@@ -1,6 +1,5 @@
 export interface Apartment {
   id: string;
-  number: string;
   name: string;
   tagline: string;
   area: number; // in m²
@@ -27,12 +26,12 @@ export interface Booking {
   bookingNumber: string;
   apartmentId: string;
   apartmentName: string;
-  apartmentNumber: string;
   guestName: string;
   guestIdNumber: string; // National ID / Iqama / Passport
   guestPhone: string;
   guestEmail: string;
   guestCount: number;
+  apartmentsCount: number;
   checkInDate: string; // YYYY-MM-DD
   checkOutDate: string; // YYYY-MM-DD
   nights: number;
@@ -51,8 +50,7 @@ export interface Booking {
 export const APARTMENTS: Apartment[] = [
   {
     id: 'apt-01',
-    number: '01',
-    name: 'الشقة رقم 1',
+    name: 'رُقِيّ',
     tagline: 'فخامة استثنائية متناهية',
     area: 110,
     rooms: 2,
@@ -130,89 +128,6 @@ export const APARTMENTS: Apartment[] = [
       'الهدوء: يُرجى الحفاظ على السكينة بعد الساعة 11:00 مساءً',
       'الحيوانات الأليفة: غير مسموحة'
     ]
-  },
-  {
-    id: 'apt-02',
-    number: '02',
-    name: 'الشقة رقم 2',
-    tagline: 'فخامة استثنائية متناهية',
-    area: 110,
-    rooms: 2,
-    bathrooms: 2,
-    beds: 'غرفة ماستر مع دورة مياه + غرفة نوم إضافية (سريرين مفردة) + 3 مراتب إضافية مع بطانيات ومخدات',
-    capacity: 7,
-    pricePerNight: 1150,
-    depositAmount: 1000,
-    floor: '',
-    mainImage: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.51.09_AM_eaad924e.jpeg',
-    images: [
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.51.09_AM_eaad924e.jpeg', title: 'صالة الجلوس مع جدار التلفزيون بديكور رخامي وخلفية خشبية مودرن', category: 'living' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11_-09_at_11.51.09_AM_7914d2c9.jpeg', title: 'جلسة الصالة الفاخرة المطلة على ركن الكاونتر والضيافة', category: 'living' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.49.48_AM_d509cd87.jpeg', title: 'صالة الاستقبال والضيافة الراقية مع جلسة فندقية فاخرة', category: 'living' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.49.49_AM__4__a725e912.jpeg', title: 'غرفة النوم الماستر مع سرير كينج وتكييف سبليت مستقل', category: 'bedroom' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.49.49_AM__1__9efe1d40.jpeg', title: 'غرفة الماستر بتصميم جداري راقٍ وإضاءات مودرن', category: 'bedroom' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.49.49_AM_b108f2b3.jpeg', title: 'غرفة النوم الماستر ودولاب ملابس عصري وستائر فندقية', category: 'bedroom' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.49.49_AM__2__c5b02101.jpeg', title: 'غرفة النوم الثانية بسريرين مفردة فندقية مريحة', category: 'bedroom' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.49.49_AM__5__44c569a2.jpeg', title: 'غرفة النوم الثانية مع إضاءة سقفية دافئة وتصميم متناسق', category: 'bedroom' },
-      { url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.49.49_AM__3__cdd6399c.jpeg', title: 'المطبخ الفندقي المجهز بالكامل مع موقد وخزائن حديثة', category: 'kitchen' },
-    ],
-    description: 'شقة فندقية فاخرة بمساحة 110 م² مصممة بتناغم يوفر أعلى درجات الخصوصية والراحة. تتكون من غرفة ماستر مع دورة مياه خاصة، وغرفة نوم ثانية إضافية بسريرين مفردة، صالة جلوس واسعة ومجهزة بشاشة كبيرة وطاولة طعام، ومطبخ مجهز بالكامل (ثلاجة، فرن، غلاية، أواني بسيطة)، بالإضافة إلى 2 حمامات، مع توفير عدد 3 مراتب إضافية مع بطانيات ومخدات.',
-    features: [
-      'مساحة 110 م²',
-      'خصوصية واستقلالية تامة',
-      'غرفة ماستر مع دورة مياه خاصة',
-      'غرفة نوم إضافية (سريرين مفردة)',
-      'صالة واسعة ومطبخ مجهز',
-      '2 حمامات',
-      'عدد مراتب اضافيه 3 مع بطانيات ومخدات',
-      'السعة الاستيعابية حتى 7 ضيوف',
-      'مواقف خاصة',
-      'إنترنت Wi-Fi',
-      'دخول ذكي ببصمة أو رمز رقمي'
-    ],
-    amenities: [
-      {
-        category: 'الراحة وتوزيع الأسرّة',
-        items: [
-          'غرفة ماستر مع دورة مياه خاصة',
-          'غرفة نوم إضافية (سريرين مفردة)',
-          'عدد مراتب اضافيه 3 مع بطانيات ومخدات',
-          'طاولة طعام مريحة',
-          'عزل صوتي كامل وستائر بلاك أوت'
-        ]
-      },
-      {
-        category: 'التقنية والترفيه',
-        items: [
-          'صالة واسعة مع شاشات كبيره مناسبه للافلام والمسلسلاات',
-          'إنترنت Wi-Fi',
-          'نظام سبليت يتيح ضبط درجة الحرارة بدقة في كل غرفة على حدة لراحة فائقة'
-        ]
-      },
-      {
-        category: 'المطبخ والخدمات',
-        items: [
-          'مطبخ مجهز بالكامل (ثلاجة، فرن، غلاية، أواني بسيطه)',
-          'غسالة ملابس',
-          'طاولة طعام متكاملة'
-        ]
-      },
-      {
-        category: 'الأمان ودورات المياه',
-        items: [
-          '2 حمامات',
-          'دخول إلكتروني ذكي برمز خاص لكل حجز',
-          'مواقف خاصة'
-        ]
-      }
-    ],
-    rules: [
-      'تسجيل الوصول: ابتداءً من الساعة 4:00 عصراً',
-      'تسجيل المغادرة: حتى الساعة 1:00 ظهراً',
-      'التدخين: ممنوع نهائياً داخل الشقة',
-      'الهدوء: يُرجى الحفاظ على السكينة بعد الساعة 11:00 مساءً',
-      'الحيوانات الأليفة: غير مسموحة'
-    ]
   }
 ];
 
@@ -222,13 +137,13 @@ export const INITIAL_BOOKINGS: Booking[] = [
     id: 'b-001',
     bookingNumber: 'RQ-98421',
     apartmentId: 'apt-01',
-    apartmentName: 'الشقة رقم 1',
-    apartmentNumber: '01',
+    apartmentName: 'رُقِيّ',
     guestName: 'سلطان عبدالعزيز المقرن',
     guestIdNumber: '1088492011',
     guestPhone: '+966 55 541 2980',
     guestEmail: 'sultan.almuqrin@gmail.com',
     guestCount: 5,
+    apartmentsCount: 1,
     checkInDate: '2026-11-12',
     checkOutDate: '2026-11-15',
     nights: 3,
@@ -244,22 +159,22 @@ export const INITIAL_BOOKINGS: Booking[] = [
   {
     id: 'b-002',
     bookingNumber: 'RQ-98422',
-    apartmentId: 'apt-02',
-    apartmentName: 'الشقة رقم 2',
-    apartmentNumber: '02',
+    apartmentId: 'apt-01',
+    apartmentName: 'رُقِيّ',
     guestName: 'د. فيصل بن خالد النعيمي',
     guestIdNumber: '1049281744',
     guestPhone: '+966 50 882 1439',
     guestEmail: 'faisal.naimi@consulting.sa',
     guestCount: 4,
+    apartmentsCount: 1,
     checkInDate: '2026-11-18',
     checkOutDate: '2026-11-21',
     nights: 3,
-    pricePerNight: 1150,
-    subtotal: 3450,
+    pricePerNight: 1450,
+    subtotal: 4350,
     serviceFee: 150,
     deposit: 1000,
-    totalAmount: 4600,
+    totalAmount: 5500,
     notes: 'زيارة عائلية، يرجى التأكد من تجهيز الشاشات والإنترنت.',
     status: 'confirmed',
     createdAt: '2026-11-07T09:15:00'
@@ -268,13 +183,13 @@ export const INITIAL_BOOKINGS: Booking[] = [
     id: 'b-003',
     bookingNumber: 'RQ-98423',
     apartmentId: 'apt-01',
-    apartmentName: 'الشقة رقم 1',
-    apartmentNumber: '01',
+    apartmentName: 'رُقِيّ',
     guestName: 'م. ريان محمد الشهري',
     guestIdNumber: '1072938102',
     guestPhone: '+966 56 719 3302',
     guestEmail: 'rayan.shehri@outlook.com',
     guestCount: 6,
+    apartmentsCount: 1,
     checkInDate: '2026-11-24',
     checkOutDate: '2026-11-27',
     nights: 3,
@@ -293,10 +208,8 @@ export const INITIAL_BOOKINGS: Booking[] = [
 export const BLOCKED_DATES: Record<string, string[]> = {
   'apt-01': [
     '2026-11-12', '2026-11-13', '2026-11-14',
+    '2026-11-18', '2026-11-19', '2026-11-20',
     '2026-11-24', '2026-11-25', '2026-11-26'
-  ],
-  'apt-02': [
-    '2026-11-18', '2026-11-19', '2026-11-20'
   ]
 };
 
@@ -319,14 +232,10 @@ export const isDateBlockedForApartment = (dateStr: string, aptId: string): boole
 
   // 3. Realistic recurring calendar simulation across any month/year for 10+ years:
   // apt-01: Days 12, 13, 14 and 24, 25, 26 of every month are pre-booked (VIP reserved)
-  // apt-02: Days 7, 8, 9 and 19, 20, 21 of every month are pre-booked (VIP reserved)
   const parts = dateStr.split('-');
   if (parts.length === 3) {
     const day = parseInt(parts[2], 10);
     if (aptId === 'apt-01' && ((day >= 12 && day <= 14) || (day >= 24 && day <= 26))) {
-      return true;
-    }
-    if (aptId === 'apt-02' && ((day >= 7 && day <= 9) || (day >= 19 && day <= 21))) {
       return true;
     }
   }

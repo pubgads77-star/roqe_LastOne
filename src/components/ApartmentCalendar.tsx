@@ -94,7 +94,6 @@ export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) 
           bookingNumber: d.bookingNumber || doc.id,
           apartmentId: d.apartmentId || '',
           apartmentName: d.apartmentName || '',
-          apartmentNumber: d.apartmentNumber || '',
           guestName: d.guestName || '',
           guestIdNumber: d.guestIdNumber || '',
           guestPhone: d.guestPhone || '',
@@ -575,7 +574,7 @@ export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) 
                   </div>
                   <div className="p-3 bg-[#F3E2CC]/40 rounded-xl border border-[#C6A16B]/20 space-y-1">
                     <span className="text-[10px] text-[#3A2522]/60 font-bold">الشقة</span>
-                    <span className="font-bold text-sm text-[#570A1B]">{selectedBooking.apartmentName} (وحدة {selectedBooking.apartmentNumber})</span>
+                    <span className="font-bold text-sm text-[#570A1B]">{selectedBooking.apartmentName}</span>
                   </div>
                   <div className="p-3 bg-[#F3E2CC]/40 rounded-xl border border-[#C6A16B]/20 space-y-1">
                     <span className="text-[10px] text-[#3A2522]/60 font-bold">تاريخ الوصول</span>

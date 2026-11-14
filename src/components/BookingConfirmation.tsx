@@ -47,7 +47,7 @@ const generateWhatsAppMessage = (booking: Booking): string => {
 
 ========================
 🏠 تفاصيل الوحدة:
-• الشقة: ${booking.apartmentName} (وحدة ${booking.apartmentNumber})
+• عدد الشقق: ${booking.apartmentsCount || 1}
 • الوصول: ${formattedDate(booking.checkInDate)} (4:00 مساءً)
 • المغادرة: ${formattedDate(booking.checkOutDate)} (1:00 ظهراً)
 • المدة: ${booking.nights} ليالٍ
