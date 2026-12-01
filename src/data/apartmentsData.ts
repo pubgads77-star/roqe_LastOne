@@ -47,6 +47,10 @@ export interface Booking {
   createdAt: string;
   guestClientId?: string; // Device/client ID for notifications
   source?: string; // e.g. 'booking.com' for imported reservations
+  unitId?: string; // Unit identifier (unit-1, unit-2) for multi-unit apartments
+  // Detailed nightly pricing breakdown (for overrides/mixed pricing)
+  nightlyPricing?: { date: string; price: number; override: boolean }[];
+  hasCustomPricing?: boolean;
 }
 
 export const APARTMENTS: Apartment[] = [
@@ -254,8 +258,8 @@ export const SITE_INFO = {
   tagline: 'فخامة هادئة وخصوصية استثنائية في أرقى أحياء الطائف',
   address: 'المملكة العربية السعودية، الطائف، حي النسيم / شارع ابن سيناء',
   googleMapsUrl: 'https://maps.app.goo.gl/1Jkt5rDCjv95y2JA8?g_st=iw',
-  phone: '+966 59 581 2059',
-  whatsapp: '966595812059',
+  phone: '+966 58 366 0891',
+  whatsapp: '966583660891',
   email: 'ahmed13943@gmail.com',
   commercialRegister: '1010892014',
   tourismLicense: 'HOT-VIP-2026-99',

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback, useRef } from 'react';
 import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
@@ -42,34 +42,54 @@ export function useApartmentClosures(apartmentId?: string | null): UseApartmentC
   const [closures, setClosures] = useState<ApartmentClosure[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!mountedRef.current) return;
+    
     setLoading(true);
     setError(null);
     const col = collection(db, 'apartmentClosures');
     const q = apartmentId ? query(col, where('apartmentId', '==', apartmentId)) : query(col);
     const unsub = onSnapshot(q, (snap) => {
+      if (!mountedRef.current) return;
       const data: ApartmentClosure[] = [];
       snap.forEach((d) => {
         const v = d.data() as any;
         data.push({
           id: d.id,
-          apartmentId: v.apartmentId || '',
-          startDate: v.startDate || '',
-          endDate: v.endDate || '',
-          note: v.note || '',
-          createdAt: v.createdAt,
+          apartmentId: String(v.apartmentId ?? ''),
+          startDate: String(v.startDate ?? ''),
+          endDate: String(v.endDate ?? ''),
+          note: v.note ? String(v.note) : undefined,
+          createdAt: v.createdAt?.toDate?.()?.toISOString() || String(v.createdAt ?? ''),
         });
       });
       data.sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
-      setClosures(data);
-      setLoading(false);
+      if (mountedRef.current) {
+        setClosures(data);
+        setLoading(false);
+      }
     }, (err) => {
+      if (!mountedRef.current) return;
+      if (err.name === 'AbortError' || err.code === 'aborted' || err.message?.includes('aborted')) {
+        return;
+      }
       console.error('apartmentClosures listener error:', err);
       setError('فشل في تحميل فترات الإغلاق');
       setLoading(false);
     });
-    return () => unsub();
+    return () => {
+      const result = unsub() as Promise<void> | void;
+      if (result && typeof (result as Promise<void>).catch === 'function') {
+        (result as Promise<void>).catch(() => {});
+      }
+    };
   }, [apartmentId]);
 
   const addClosure = useCallback(async (aptId: string, startDate: string, endDate: string, note?: string) => {
@@ -88,5 +108,6 @@ export function useApartmentClosures(apartmentId?: string | null): UseApartmentC
     await deleteDoc(doc(db, 'apartmentClosures', id));
   }, []);
 
+  console.log('🔄 [useApartmentClosures] RETURNING, closures.length:', closures?.length, 'loading:', loading);
   return { closures, loading, error, addClosure, removeClosure };
 }

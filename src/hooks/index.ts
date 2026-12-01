@@ -2,3 +2,4 @@
 export { useBlockedDates } from './useBlockedDates';
 export { useApartmentClosures, rangesOverlap } from './useApartmentClosures';
 export { useApartmentPriceOverrides, buildPriceMapForStay } from './useApartmentPriceOverrides';
+export type { ApartmentPriceOverride } from './useApartmentPriceOverrides';

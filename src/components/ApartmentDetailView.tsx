@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Maximize2, 
   Bed, 
@@ -19,6 +19,7 @@ import {
 import { APARTMENTS, Apartment, SITE_INFO } from '../data/apartmentsData';
 import { ImageLightboxModal } from './ImageLightboxModal';
 import { db, collection, query, onSnapshot } from '../lib/firebase';
+import { useApartmentPriceOverrides } from '../hooks';
 
 interface ApartmentDetailViewProps {
   apartmentId: string;
@@ -35,13 +36,15 @@ export const ApartmentDetailView: React.FC<ApartmentDetailViewProps> = ({
 }) => {
   const [firestoreApartments, setFirestoreApartments] = useState<Apartment[]>([]);
   const [apartmentsLoading, setApartmentsLoading] = useState(true);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     const q = query(collection(db, 'apartments'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (!mountedRef.current) return;
       console.log('🔥 [ApartmentDetailView] Apartments snapshot received:', snapshot.size, 'docs');
       const apartmentsData: Apartment[] = [];
-      snapshot.forEach((doc) => {
+snapshot.forEach((doc) => {
         const data = doc.data();
         console.log('🔍 [ApartmentDetailView] Raw doc data for', doc.id, ':', JSON.stringify(data, null, 2));
         console.log('🔍 [ApartmentDetailView] data.images:', data.images, 'type:', typeof data.images, 'isArray:', Array.isArray(data.images));
@@ -50,18 +53,38 @@ export const ApartmentDetailView: React.FC<ApartmentDetailViewProps> = ({
         // Find matching static apartment data for fallback images/amenities/rules
         const staticApt = APARTMENTS.find(a => a.id === doc.id);
         
+        // Explicitly map all fields with type conversion to prevent React #310 errors
         const normalizedData = {
-          ...data,
           id: doc.id,
+          name: String(data.name ?? staticApt?.name ?? ''),
+          tagline: String(data.tagline ?? staticApt?.tagline ?? ''),
+          area: Number(data.area ?? staticApt?.area ?? 0),
+          rooms: Number(data.rooms ?? staticApt?.rooms ?? 0),
+          bathrooms: Number(data.bathrooms ?? staticApt?.bathrooms ?? 0),
+          beds: String(data.beds ?? staticApt?.beds ?? ''),
+          capacity: Number(data.capacity ?? staticApt?.capacity ?? 0),
+          pricePerNight: Number(data.pricePerNight ?? staticApt?.pricePerNight ?? 0),
+          depositAmount: Number(data.depositAmount ?? staticApt?.depositAmount ?? 0),
+          floor: String(data.floor ?? staticApt?.floor ?? ''),
+          mainImage: String(data.mainImage ?? staticApt?.mainImage ?? ''),
+          // Normalize images array - fallback to static data if images array is missing
           images: data.images?.length > 0 
-            ? data.images 
+            ? data.images.map((img: any) => ({
+                url: String(img.url ?? ''),
+                title: String(img.title ?? ''),
+                category: String(img.category ?? 'general')
+              }))
             : staticApt?.images?.length > 0
               ? staticApt.images
               : data.mainImage 
-                ? [{ url: data.mainImage, title: data.name || 'صورة الشقة', category: 'general' }]
+                ? [{ url: String(data.mainImage), title: String(data.name ?? 'صورة الشقة'), category: 'general' }]
                 : [{ url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.50.27_AM_f8a97ec8.jpeg', title: 'صورة الشقة', category: 'general' }],
+          // Normalize amenities array - fallback to static data if missing
           amenities: data.amenities?.length > 0
-            ? data.amenities
+            ? data.amenities.map((amenity: any) => ({
+                category: String(amenity.category ?? ''),
+                items: Array.isArray(amenity.items) ? amenity.items.map((item: any) => String(item ?? '')) : []
+              }))
             : staticApt?.amenities?.length > 0
               ? staticApt.amenities
               : [
@@ -70,19 +93,19 @@ export const ApartmentDetailView: React.FC<ApartmentDetailViewProps> = ({
                   { category: 'المطبخ', items: ['مطبخ مجهز بالكامل', 'ثلاجة، فرن، ميكروويف', 'غلاية، أواني طهي، أدوات طعام'] },
                   { category: 'الأمان والخدمات', items: ['دخول ذكي برمز مشفر', 'كاميرات مراقبة مشتركة', 'صيانة دورية 24/7', 'مواقف سيارات خاصة'] }
                 ],
-          rules: data.rules?.length > 0
-            ? data.rules
-            : staticApt?.rules?.length > 0
-              ? staticApt.rules
-              : []
+          rules: Array.isArray(data.rules) ? data.rules.map((r: any) => String(r ?? '')) : (staticApt?.rules ?? []),
+          totalUnits: Number(data.totalUnits ?? staticApt?.totalUnits ?? 2),
         };
         console.log('✅ [ApartmentDetailView] Normalized data for', doc.id, ':', JSON.stringify(normalizedData, null, 2));
         apartmentsData.push(normalizedData as Apartment);
       });
-      setFirestoreApartments(apartmentsData);
-      setApartmentsLoading(false);
+      if (mountedRef.current) {
+        setFirestoreApartments(apartmentsData);
+        setApartmentsLoading(false);
+      }
     }, (err) => {
-      if (err.name === 'AbortError' || err.code === 'aborted') return;
+      if (!mountedRef.current) return;
+      if (err.name === 'AbortError' || err.code === 'aborted' || err.message?.includes('aborted')) return;
       console.error('ApartmentDetailView listener error:', err);
       setApartmentsLoading(false);
     });
@@ -100,6 +123,36 @@ export const ApartmentDetailView: React.FC<ApartmentDetailViewProps> = ({
   const safeImages = apartment.images || [];
   const safeAmenities = apartment.amenities || [];
   const safeRules = apartment.rules || [];
+
+  // Price override logic - check for active/upcoming special pricing
+  const { overrides: apartmentPriceOverrides } = useApartmentPriceOverrides(apartment.id);
+
+  const getDisplayPrice = (apt: Apartment): { price: number; isOverride: boolean; overrideLabel?: string } => {
+    const today = new Date().toISOString().split('T')[0];
+    const aptOverrides = apartmentPriceOverrides.filter(o => o.apartmentId === apt.id);
+    
+    // Find active override (today falls within range)
+    const activeOverride = aptOverrides.find(o => o.startDate <= today && o.endDate >= today);
+    if (activeOverride) {
+      return { price: activeOverride.pricePerNight, isOverride: true, overrideLabel: 'سعر الليلة' };
+    }
+    
+    // Find nearest future override (starts within 30 days)
+    const futureOverride = aptOverrides
+      .filter(o => o.startDate > today)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+    if (futureOverride) {
+      const startDate = new Date(futureOverride.startDate);
+      const daysDiff = Math.ceil((startDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+      if (daysDiff <= 30) {
+        return { price: futureOverride.pricePerNight, isOverride: true, overrideLabel: 'سعر الليلة' };
+      }
+    }
+    
+    return { price: apt.pricePerNight, isOverride: false };
+  };
+
+  const displayPrice = getDisplayPrice(apartment);
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -187,13 +240,15 @@ export const ApartmentDetailView: React.FC<ApartmentDetailViewProps> = ({
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full md:w-auto">
             <div className="bg-[#570A1B] text-[#FFF9F1] p-4 rounded-xl border border-[#C6A16B] text-center md:text-left shrink-0">
-              <div className="text-xs text-[#C6A16B]">سعر الإيجار لليلة الواحدة</div>
+              <div className="text-xs text-[#C6A16B]">
+                {displayPrice.isOverride && displayPrice.overrideLabel ? `سعر خاص (${displayPrice.overrideLabel})` : 'سعر الإيجار لليلة الواحدة'}
+              </div>
               <div className="font-alexandria font-extrabold text-2xl text-[#FFF9F1] mt-0.5">
-                {apartment.pricePerNight.toLocaleString('ar-SA')}{' '}
+                {displayPrice.price.toLocaleString('ar-SA')}{' '}
                 <span className="text-sm font-normal text-[#C6A16B]">ريال سعودي</span>
               </div>
               <div className="text-[10px] text-[#FFF9F1]/80 mt-1">
-                شامل الخدمات والمواقف والإنترنت
+                {displayPrice.isOverride ? 'سعر خاص' : 'شامل الخدمات والمواقف والإنترنت'}
               </div>
             </div>
 
@@ -408,10 +463,18 @@ export const ApartmentDetailView: React.FC<ApartmentDetailViewProps> = ({
               
               <div className="border-b border-[#C6A16B]/40 pb-3">
                 <span className="text-xs text-[#570A1B] font-semibold">حجز مباشر ومضمون</span>
-                <div className="font-alexandria font-bold text-2xl text-[#570A1B] mt-1">
-                  {apartment.pricePerNight.toLocaleString('ar-SA')}{' '}
-                  <span className="text-xs font-normal text-[#3A2522]">ريال / الليلة</span>
+                <div className="mt-1">
+                  <div className="text-[10px] text-[#570A1B] font-bold mb-0.5">سعر الليلة</div>
+                  <div className="font-alexandria font-bold text-2xl text-[#570A1B]">
+                    {displayPrice.price.toLocaleString('ar-SA')}{' '}
+                    <span className="text-xs font-normal text-[#C6A16B]">ر.س</span>
+                  </div>
                 </div>
+                {displayPrice.isOverride && (
+                  <div className="text-[10px] text-emerald-700 font-bold mt-1 flex items-center justify-end gap-1">
+                    <span>{displayPrice.overrideLabel ? `سعر خاص ${displayPrice.overrideLabel}` : 'سعر عرض'}</span>
+                  </div>
+                )}
                 <p className="text-[11px] text-[#3A2522]/70 mt-1">
                   شامل كافة الخدمات الفندقية، مواقف السيارات، والإنترنت
                 </p>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { 
   Building2, 
   Calendar as CalendarIcon, 
@@ -32,17 +32,17 @@ import { APARTMENTS, Booking, Apartment } from '../data/apartmentsData';
 import { COUNTRY_DIALS } from '../data/countries';
 import alrajhiQr from '../assets/images/alrajhi-qr.jpeg';
 import { getOrCreateClientId } from '../lib/clientId';
+import { useGlobalAvailabilityContext } from '../context/GlobalAvailabilityContext';
 import { 
   db, 
   doc, 
   setDoc, 
-  serverTimestamp, 
-  collection, 
-  query, 
-  onSnapshot,
+  serverTimestamp,
   getDocs,
+  query,
+  collection,
   where,
-  getDoc,
+  onSnapshot,
 } from '../lib/firebase';
 import { useApartmentBookings, useBlockedDates, useApartmentClosures, useApartmentPriceOverrides, buildPriceMapForStay } from '../hooks';
 
@@ -72,19 +72,17 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   }, [step]);
   const [selectedAptId, setSelectedAptId] = useState<string>(initialApartmentId);
 
-  // Dates state - Dynamic defaults: tomorrow & day after tomorrow
-  const getDefaultCheckIn = () => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().split('T')[0];
-  };
-  const getDefaultCheckOut = () => {
-    const dayAfterTomorrow = new Date();
-    dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
-    return dayAfterTomorrow.toISOString().split('T')[0];
-  };
-  const [checkIn, setCheckIn] = useState<string>(getDefaultCheckIn);
-  const [checkOut, setCheckOut] = useState<string>(getDefaultCheckOut);
+  // Dates state - Empty initially, user must select
+  const [checkIn, setCheckIn] = useState<string>('');
+  const [checkOut, setCheckOut] = useState<string>('');
+
+  // Refs to avoid stale closure in handleDateClick
+  const checkInRef = useRef<string>(checkIn);
+  const checkOutRef = useRef<string>(checkOut);
+
+  // Keep refs in sync with state
+  useEffect(() => { checkInRef.current = checkIn; }, [checkIn]);
+  useEffect(() => { checkOutRef.current = checkOut; }, [checkOut]);
 
   // Guest details state
   const [guestName, setGuestName] = useState<string>('');
@@ -106,79 +104,51 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [creatingBookingNow, setCreatingBookingNow] = useState(false);
   const [bookingFinalized, setBookingFinalized] = useState(false);
   const [showBookingCreatedToast, setShowBookingCreatedToast] = useState(false);
+  const [showCheckOutHint, setShowCheckOutHint] = useState(false);
   const [finalizedBooking, setFinalizedBooking] = useState<Booking | null>(null);
   const [readyToFinalize, setReadyToFinalize] = useState(false);
 
-  // Real-time apartment prices from Firestore
-  const [firestoreApartments, setFirestoreApartments] = useState<Apartment[]>([]);
-  const [apartmentsLoading, setApartmentsLoading] = useState(true);
+  // Firestore price state (synced with Admin Dashboard price edits)
+  const [firestoreBasePrice, setFirestoreBasePrice] = useState<number | null>(null);
+  const [firestorePriceLoading, setFirestorePriceLoading] = useState(true);
 
+  // Real-time price listener from Firestore (updates instantly when admin changes price)
   useEffect(() => {
-    const q = query(collection(db, 'apartments'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      console.log('🔥 [BookingWizard] Apartments snapshot received:', snapshot.size, 'docs');
-      snapshot.docChanges().forEach(change => {
-        console.log('📝 [BookingWizard] Change:', change.type, change.doc.id, change.doc.data());
-      });
-      const apartmentsData: Apartment[] = [];
-      snapshot.forEach((doc) => {
-        const data = doc.data();
-        const staticApt = APARTMENTS.find(a => a.id === doc.id);
-        
-        // Normalize images array - fallback to static data if images array is missing
-        const normalizedData = {
-          ...data,
-          id: doc.id,
-          images: data.images?.length > 0 
-            ? data.images 
-            : staticApt?.images?.length > 0
-              ? staticApt.images
-              : data.mainImage 
-                ? [{ url: data.mainImage, title: data.name || 'صورة الشقة', category: 'general' }]
-                : [{ url: '/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.50.27_AM_f8a97ec8.jpeg', title: 'صورة الشقة', category: 'general' }],
-          // Normalize amenities array - fallback to static data if missing
-          amenities: data.amenities?.length > 0
-            ? data.amenities
-            : staticApt?.amenities?.length > 0
-              ? staticApt.amenities
-              : [
-                  { category: 'غرف النوم', items: ['غرفة ماستر مع دورة مياه خاصة', 'غرفة نوم إضافية (سريرين مفردة)', 'مراتب إضافية مع بطانيات ومخدات'] },
-                  { category: 'الترفيه', items: ['شاشة ذكية 55 بوصة', 'إنترنت فائق السرعة', 'نظام صوتي مدمج'] },
-                  { category: 'المطبخ', items: ['مطبخ مجهز بالكامل', 'ثلاجة، فرن، ميكروويف', 'غلاية، أواني طهي، أدوات طعام'] },
-                  { category: 'الأمان والخدمات', items: ['دخول ذكي برمز مشفر', 'كاميرات مراقبة مشتركة', 'صيانة دورية 24/7', 'مواقف سيارات خاصة'] }
-                ]
-        };
-        apartmentsData.push(normalizedData as Apartment);
-      });
-      setFirestoreApartments(apartmentsData);
-      setApartmentsLoading(false);
+    setFirestorePriceLoading(true);
+    const aptRef = doc(db, 'apartments', selectedAptId);
+    const unsubscribe = onSnapshot(aptRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (typeof data.pricePerNight === 'number' && data.pricePerNight > 0) {
+          setFirestoreBasePrice(data.pricePerNight);
+        }
+      }
+      setFirestorePriceLoading(false);
     }, (err) => {
-      if (err.name === 'AbortError' || err.code === 'aborted') return;
-      console.error('Apartments listener error:', err);
-      setApartmentsLoading(false);
+      console.error('Failed to listen to apartment price:', err);
+      setFirestorePriceLoading(false);
     });
     return () => unsubscribe();
-  }, []);
+  }, [selectedAptId]);
 
-  const apartmentsSource = firestoreApartments.length > 0 ? firestoreApartments : APARTMENTS;
+  const { loaded, loading, error, isDateAvailable, getAvailableUnits, hasCheckIn, hasCheckOutOnly, hasTurnover, isClosed, refetch } = useGlobalAvailabilityContext();
 
   const selectedApartment = useMemo(() => {
-    const source = firestoreApartments.length > 0 ? firestoreApartments : APARTMENTS;
-    return source.find(a => a.id === selectedAptId) || source[0];
-  }, [selectedAptId, firestoreApartments]);
+    return APARTMENTS.find(a => a.id === selectedAptId) || APARTMENTS[0];
+  }, [selectedAptId]);
 
   // Real-time bookings for the selected apartment
   const { bookings: apartmentBookings, loading: bookingsLoading, error: bookingsError } = useApartmentBookings(selectedAptId);
   
   // Real-time admin closures and price overrides for selected apartment
   const { closures: apartmentClosures } = useApartmentClosures(selectedAptId);
-  const { overrides: apartmentPriceOverrides } = useApartmentPriceOverrides(selectedAptId);
+  const { overrides: apartmentPriceOverrides, loading: overridesLoading } = useApartmentPriceOverrides(selectedAptId);
 
   // Compute availability from real-time bookings + admin closures
   const { 
     isDateBlocked, 
     isDateFullyBooked,
-    getAvailableUnits,
+    getAvailableUnits: getBlockedAvailableUnits,
     getBlockedInfo, 
     isDateRangeBlocked,
     isDateRangeFullyBooked,
@@ -214,15 +184,56 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   }, [checkIn, checkOut]);
 
   // Pricing calculations: base price with per-night date-range overrides (if any)
-  const basePricePerNight = selectedApartment.pricePerNight;
-  const pricing = useMemo(
-    () => buildPriceMapForStay(checkIn, checkOut, basePricePerNight, apartmentPriceOverrides),
-    [checkIn, checkOut, basePricePerNight, apartmentPriceOverrides]
-  );
-  const totalAmount = pricing.total > 0 ? pricing.total : (nights * basePricePerNight);
-  const pricePerNight = basePricePerNight;
-  const effectiveAvgPricePerNight = nights > 0 ? Math.round(totalAmount / nights) : basePricePerNight;
-  const hasCustomPricing = pricing.nightly.some(n => n.override);
+  // LOCK THE ENTIRE PRICING RESULT when dates are first selected to prevent ANY race condition
+  const [lockedPricing, setLockedPricing] = useState<{
+    total: number;
+    nights: number;
+    nightly: { date: string; price: number; override: boolean }[];
+    hasCustomPricing: boolean;
+    effectiveAvgPricePerNight: number;
+    basePricePerNight: number;
+  } | null>(null);
+  const lockedDatesRef = useRef<{ checkIn: string; checkOut: string } | null>(null);
+  
+  const currentBasePrice = firestoreBasePrice ?? selectedApartment?.pricePerNight ?? 1450;
+  
+  // Calculate pricing fresh (without lock) for initial display
+  const freshPricing = useMemo(() => {
+    const checkInVal = checkIn;
+    const checkOutVal = checkOut;
+    const basePrice = currentBasePrice;
+    const overrides = Array.isArray(apartmentPriceOverrides) ? apartmentPriceOverrides : [];
+    if (!checkInVal || !checkOutVal) return { total: 0, nights: 0, nightly: [], hasCustomPricing: false, effectiveAvgPricePerNight: basePrice, basePricePerNight: basePrice };
+    const result = buildPriceMapForStay(checkInVal, checkOutVal, basePrice, overrides);
+    return {
+      ...result,
+      hasCustomPricing: result.nightly.some(n => n.override),
+      effectiveAvgPricePerNight: result.nights > 0 ? Math.round(result.total / result.nights) : basePrice,
+      basePricePerNight: basePrice
+    };
+  }, [checkIn, checkOut, currentBasePrice, apartmentPriceOverrides]);
+  
+  // Synchronously lock pricing when checkIn/checkOut are set AND overrides have loaded AND firestore price loaded
+  // Re-lock if dates change (user selects different dates)
+  if (checkIn && checkOut && !overridesLoading && !firestorePriceLoading) {
+    const datesKey = `${checkIn}|${checkOut}`;
+    const lockedKey = lockedDatesRef.current ? `${lockedDatesRef.current.checkIn}|${lockedDatesRef.current.checkOut}` : null;
+    
+    if (datesKey !== lockedKey) {
+      setLockedPricing(freshPricing);
+      lockedDatesRef.current = { checkIn, checkOut };
+    }
+  }
+  // Reset lock when dates are cleared
+  if ((!checkIn || !checkOut) && lockedDatesRef.current) {
+    setLockedPricing(null);
+    lockedDatesRef.current = null;
+  }
+  
+  // Use locked pricing if available, otherwise fresh
+  const pricing = lockedPricing ?? freshPricing;
+  const { total, nights: pricingNights, nightly, hasCustomPricing, effectiveAvgPricePerNight, basePricePerNight } = pricing;
+  const totalAmount = total > 0 ? total : (nights * basePricePerNight);
 
   // DEBUG removed in production path
   // console.log('[BookingWizard] Pricing Debug:', { selectedAptId, selectedApartmentId: selectedApartment.id, selectedApartmentName: selectedApartment.name, pricePerNight, nights, totalAmount, firestoreLength: firestoreApartments.length, usingFirebase: firestoreApartments.length > 0 });
@@ -289,7 +300,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         message: '⚠️ تاريخ الوصول في الماضي، يُرجى تحديد تاريخ قادم.'
       };
     }
-    const fullyBooked = getAvailableUnits(checkIn) <= 0;
+    const fullyBooked = getBlockedAvailableUnits(checkIn) <= 0;
     const blockedInfo = getBlockedInfo(checkIn);
     const isClosed = blockedInfo?.reason === 'closed';
     if (isClosed || fullyBooked) {
@@ -309,10 +320,10 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
       isBlocked: false,
       isPast: false,
       message: partialAvailable
-        ? `✓ تاريخ الوصول (${checkIn}) متاح (متبقي ${getAvailableUnits(checkIn)} من ${totalUnits} وحدات).`
+        ? `✓ تاريخ الوصول (${checkIn}) متاح (متبقي ${getBlockedAvailableUnits(checkIn)} من ${totalUnits} وحدات).`
         : `✓ تاريخ الوصول (${checkIn}) متاح ومؤكد للحجز الفوري.`
     };
-  }, [checkIn, selectedAptId, selectedApartment.name, getAvailableUnits, getBlockedInfo, isDateBlocked, totalUnits]);
+  }, [checkIn, selectedAptId, selectedApartment.name, getBlockedAvailableUnits, getBlockedInfo, isDateBlocked, totalUnits]);
 
   // Status check for Check-Out input (Green if available, Red if invalid or blocked dates in range)
   const checkOutStatus = useMemo(() => {
@@ -369,6 +380,8 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
       totalUnits: number;
       blockReason?: 'booking' | 'closed';
       isPast: boolean;
+      hasCheckOutOnly: boolean;
+      hasTurnover: boolean;
     }[] = [];
 
     for (let d = 1; d <= totalDays; d++) {
@@ -376,9 +389,11 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
       const dateStr = `${calendarYear}-${monthFormatted}-${dayFormatted}`;
       const isBlocked = isDateBlocked(dateStr);
       const isFullyBooked = isDateFullyBooked(dateStr);
-      const availableUnits = getAvailableUnits(dateStr);
+      const availableUnits = getBlockedAvailableUnits(dateStr);
       const blockedInfo = isBlocked ? getBlockedInfo(dateStr) : undefined;
       const isPast = dateStr < todayStr;
+      const dayHasCheckOutOnly = hasCheckOutOnly(dateStr, selectedAptId);
+      const dayHasTurnover = hasTurnover(dateStr, selectedAptId);
 
       days.push({
         dateStr,
@@ -388,7 +403,9 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         availableUnits,
         totalUnits,
         blockReason: blockedInfo?.reason,
-        isPast
+        isPast,
+        hasCheckOutOnly: dayHasCheckOutOnly,
+        hasTurnover: dayHasTurnover
       });
     }
 
@@ -396,6 +413,10 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   }, [calendarYear, calendarMonth, isDateBlocked, isDateFullyBooked, getAvailableUnits, getBlockedInfo]);
 
   const handleDateClick = (dateStr: string, isBlocked: boolean, isPast: boolean) => {
+    // Use refs to avoid stale closure
+    const currentCheckIn = checkInRef.current;
+    const currentCheckOut = checkOutRef.current;
+    
     if (isPast) {
       setCalendarNotice({
         type: 'blocked',
@@ -404,60 +425,92 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
       return;
     }
 
+    // Allow selecting a fully-booked day as CHECK-OUT (guest leaves 13:00, new guest arrives 16:00)
+    // But still block: closed days (admin closure) and past days
+    const isSelectingCheckOut = currentCheckIn && !currentCheckOut;
+    const blockedInfo = getBlockedInfo(dateStr);
+    const isClosedDay = blockedInfo?.reason === 'closed';
+
+    // If in check-out selection mode, ONLY allow setting checkOut (or clearing), NEVER checkIn
+    if (isSelectingCheckOut) {
+      if (dateStr === currentCheckIn) {
+        // Clicking same day clears both
+        setCheckIn('');
+        setCheckOut('');
+        setShowCheckOutHint(false);
+        setCalendarNotice({ type: 'info', message: `تم إلغاء تحديد تاريخ الوصول.` });
+        return;
+      }
+      if (dateStr < currentCheckIn) {
+        // Can't have check-out before check-in
+        setValidationError('تاريخ المغادرة يجب أن يكون بعد تاريخ الوصول.');
+        setCalendarNotice({ type: 'blocked', message: '⚠️ تاريخ المغادرة يجب أن يكون بعد تاريخ الوصول.' });
+        return;
+      }
+      // Validate range
+      const rangeCheck = isDateRangeBlocked(currentCheckIn, dateStr);
+      if (rangeCheck.blocked) {
+        const isClosed = rangeCheck.blockedInfo?.reason === 'closed';
+        setValidationError(isClosed
+          ? `الفترة المحددة تتضمن يوماً مغلقاً من الإدارة (${rangeCheck.blockedDate}). يرجى اختيار فترة متاحة.`
+          : `الفترة المحددة تتضمن يوماً محجوزاً (${rangeCheck.blockedDate}). يرجى اختيار فترة متاحة باللون الأخضر.`);
+        setCalendarNotice({
+          type: 'blocked',
+          message: isClosed
+            ? `⛔ لا يمكن اختيار هذه الفترة لأن يوم (${rangeCheck.blockedDate}) مغلق من الإدارة ولا يمكن حجزه.${rangeCheck.blockedInfo?.note ? ' (' + rangeCheck.blockedInfo.note + ')' : ''}`
+            : `⚠️ لا يمكن اختيار هذه الفترة لأن يوم (${rangeCheck.blockedDate}) محجوز مسبقاً (حجز: ${rangeCheck.blockedInfo?.bookingNumber || 'غير معروف'})! اختر تواريخ خالية باللون الأخضر.`
+        });
+        return;
+      }
+      // Blocked days are allowed as check-out (turnover), except closed days
+      if (isBlocked && isClosedDay) {
+        setCalendarNotice({
+          type: 'blocked',
+          message: `⛔ هذا اليوم (${dateStr}) مغلق من الإدارة ولا يمكن اختياره.`
+        });
+        return;
+      }
+      // All good - set checkOut
+      const calcNights = (ci: string, co: string) => {
+        const start = new Date(ci + 'T00:00:00');
+        const end = new Date(co + 'T00:00:00');
+        const diff = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+        return diff > 0 ? diff : 1;
+      };
+      const newNights = calcNights(currentCheckIn, dateStr);
+      setCheckOut(dateStr);
+      setShowCheckOutHint(false);
+      setValidationError('');
+      setCalendarNotice({
+        type: 'success',
+        message: `✓ تم تأكيد فترة الإقامة بنجاح من ${currentCheckIn} إلى ${dateStr} (${newNights} ${newNights === 1 ? 'ليلة' : 'ليالٍ'}).`
+      });
+      return;
+    }
     if (isBlocked) {
-      const blockedInfo = getBlockedInfo(dateStr);
-      const isClosed = blockedInfo?.reason === 'closed';
       setCalendarNotice({
         type: 'blocked',
-        message: isClosed
-          ? `⛔ هذا اليوم (${dateStr}) مغلق من الإدارة في ${selectedApartment.name} ولا يمكن حجزه.${blockedInfo?.note ? ' (' + blockedInfo.note + ')' : ''} يُرجى اختيار موعد متاح.`
-          : `⛔ هذا اليوم (${dateStr}) محجوز بالكامل في ${selectedApartment.name} (حجز: ${blockedInfo?.bookingNumber || 'غير معروف'}). تم تمييزه باللون الأحمر لتوضيح عدم توفره. يُرجى اختيار موعد متاح باللون الأخضر.`
+        message: `⛔ هذا اليوم (${dateStr}) محجوز بالكامل في ${selectedApartment.name} (حجز: ${blockedInfo?.bookingNumber || 'غير معروف'}). تم تمييزه باللون الأحمر لتوضيح عدم توفره. يُرجى اختيار موعد متاح باللون الأخضر.`
       });
       return;
     }
 
     setValidationError('');
 
-    if (!checkIn || (checkIn && checkOut)) {
-      setCheckIn(dateStr);
+    if (dateStr === currentCheckIn) {
+      setCheckIn('');
       setCheckOut('');
-      setCalendarNotice({
-        type: 'success',
-        message: `✓ تم تحديد تاريخ الوصول (${dateStr}). الآن انقر على تاريخ المغادرة.`
-      });
-    } else if (checkIn && !checkOut) {
-      if (dateStr > checkIn) {
-        // Check if any date in range is blocked using real-time data
-        const rangeCheck = isDateRangeBlocked(checkIn, dateStr);
-
-        if (rangeCheck.blocked) {
-          const isClosed = rangeCheck.blockedInfo?.reason === 'closed';
-          setValidationError(isClosed
-            ? `الفترة المحددة تتضمن يوماً مغلقاً من الإدارة (${rangeCheck.blockedDate}). يرجى اختيار فترة متاحة.`
-            : `الفترة المحددة تتضمن يوماً محجوزاً (${rangeCheck.blockedDate}). يرجى اختيار فترة متاحة باللون الأخضر.`);
-          setCalendarNotice({
-            type: 'blocked',
-            message: isClosed
-              ? `⛔ لا يمكن اختيار هذه الفترة لأن يوم (${rangeCheck.blockedDate}) مغلق من الإدارة ولا يمكن حجزه.${rangeCheck.blockedInfo?.note ? ' (' + rangeCheck.blockedInfo.note + ')' : ''}`
-              : `⚠️ لا يمكن اختيار هذه الفترة لأن يوم (${rangeCheck.blockedDate}) محجوز مسبقاً (حجز: ${rangeCheck.blockedInfo?.bookingNumber || 'غير معروف'})! اختر تواريخ خالية باللون الأخضر.`
-          });
-          return;
-        }
-
-        setCheckOut(dateStr);
-        setCalendarNotice({
-          type: 'success',
-          message: `✓ تم تأكيد فترة الإقامة بنجاح من ${checkIn} إلى ${dateStr} (${nights} ليالٍ).`
-        });
-      } else {
-        setCheckIn(dateStr);
-        setCheckOut('');
-        setCalendarNotice({
-          type: 'success',
-          message: `✓ تم تحديث تاريخ الوصول إلى (${dateStr}). الآن انقر على تاريخ المغادرة.`
-        });
-      }
+      setCalendarNotice({ type: 'info', message: `تم إلغاء تحديد تاريخ الوصول.` });
+      return;
     }
+
+    setCheckIn(dateStr);
+    setCheckOut('');
+    setShowCheckOutHint(true);
+    setCalendarNotice({
+      type: 'success',
+      message: `✓ تم تحديد تاريخ الوصول (${dateStr}). الآن انقر على تاريخ المغادرة.`
+    });
   };
 
   const isDateSelected = (dateStr: string) => {
@@ -526,6 +579,9 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const finalizeBookingNow = async (): Promise<Booking | null> => {
     const bookingNumber = `RQ-${Math.floor(10000 + Math.random() * 90000)}`;
     const clientId = getOrCreateClientId();
+    // Use locked pricing's nightly breakdown for accurate per-night detail
+    const nightlyBreakdown = lockedPricing?.nightly ?? [];
+    
     const newBooking: Booking = {
       id: bookingNumber,
       bookingNumber,
@@ -540,7 +596,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
       checkInDate: checkIn,
       checkOutDate: checkOut,
       nights,
-      pricePerNight: hasCustomPricing ? effectiveAvgPricePerNight : basePricePerNight,
+      pricePerNight: effectiveAvgPricePerNight,
       subtotal: totalAmount * apartmentsCount,
       serviceFee: 0,
       deposit: 0,
@@ -548,7 +604,10 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
       notes: `[الدفع: تحويل بنكي - مصرف الراجحي السعودي] [عدد الشقق: ${apartmentsCount}]`,
       status: 'pending',
       createdAt: new Date().toISOString(),
-      guestClientId: clientId
+      guestClientId: clientId,
+      // Store detailed nightly pricing for accurate contracts/reports
+      nightlyPricing: nightlyBreakdown.length > 0 ? nightlyBreakdown : undefined,
+      hasCustomPricing: lockedPricing?.hasCustomPricing ?? false
     };
 
     await setDoc(doc(db, 'bookings', bookingNumber), {
@@ -598,6 +657,14 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         );
         return;
       }
+
+      // ضمان أن التسعير مقفل مع الأوفررايد الصحيح قبل الانتقال للخطوة التالية
+      // هذا يمنع أي "وميض" للسعر الخاطئ عند التنقل بين الخطوات
+      if (overridesLoading || firestorePriceLoading || !lockedPricing) {
+        showValidationError('جاري تحميل الأسعار الخاصة بالفترة المختارة، يرجى الانتظار لحظة...');
+        return;
+      }
+      
       setStep(2);
       return;
     }
@@ -725,7 +792,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         return;
       }
       const whatsappMessage = generateWhatsAppMessage(bookingToSend);
-      const phoneNumber = '966595812059';
+      const phoneNumber = '966583660891';
       const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(whatsappMessage)}`;
       window.open(whatsappUrl, '_blank');
       return;
@@ -784,6 +851,31 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
               </div>
             )}
             <div className="mt-3 text-[11px] text-[#3A2522]/60">اضغط للإغلاق</div>
+          </button>
+        </div>
+      )}
+
+      {/* Check-out hint toast - shows when check-in is selected */}
+      {showCheckOutHint && checkIn && !checkOut && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center p-4" onClick={() => setShowCheckOutHint(false)}>
+          <div className="absolute inset-0 bg-black/20 backdrop-blur-sm" />
+          <button
+            type="button"
+            onClick={() => setShowCheckOutHint(false)}
+            className="relative bg-white/95 backdrop-blur-xl border-2 border-[#C6A16B] rounded-3xl shadow-2xl px-6 py-5 sm:px-8 sm:py-6 max-w-md w-full text-center animate-in fade-in zoom-in-95 duration-300 focus:outline-none"
+          >
+            <div className="w-14 h-14 mx-auto mb-3 rounded-full bg-[#570A1B]/10 border border-[#C6A16B]/30 flex items-center justify-center">
+              <Info className="w-7 h-7 text-[#570A1B]" />
+            </div>
+            <div className="font-alexandria font-extrabold text-lg sm:text-xl text-[#570A1B] mb-2">نصيحة مهمة</div>
+            <div className="text-sm sm:text-base text-[#3A2522] leading-relaxed mb-3">
+              يمكنك اختيار <span className="font-bold text-[#570A1B]">يوم محجوز</span> كيوم <span className="font-bold text-emerald-700">مغادرة</span>،<br />
+              لأن الضيوف يغادرون <span className="font-bold">1:00 ظهراً</span> والوحدة تصبح متاحة <span className="font-bold">4:00 عصراً</span>.
+            </div>
+            <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F3E2CC] border border-[#C6A16B]/40 text-xs font-bold text-[#570A1B]">
+              <span>الأيام الخضراء = متاحة</span>
+            </div>
+            <div className="mt-3 text-[11px] text-[#3A2522]/60">اضغط للإخفاء</div>
           </button>
         </div>
       )}
@@ -1167,23 +1259,42 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                     const isCheckOut = selState === 'check-out';
                     const isInRange = selState === 'in-range';
 
-                    let cellStyle = 'bg-emerald-50/60 border border-emerald-200/80 text-emerald-950 hover:bg-emerald-100 hover:border-emerald-400 font-bold';
+                    // Check if we're in check-out selection mode (checkIn selected, checkOut not yet)
+                    const isSelectingCheckOut = checkIn && !checkOut;
+                    
+                    // For check-out selection mode: check if this day would be a valid check-out
                     const isClosedDay = day.isBlocked && day.blockReason === 'closed';
+                    const isFunctionallyValidCheckOut = isSelectingCheckOut && day.dateStr > checkIn && !day.isPast && !isClosedDay && (() => {
+                      const rangeCheck = isDateRangeBlocked(checkIn, day.dateStr);
+                      return !rangeCheck.blocked;
+                    })();
+                    
+                    // Visual indicator only while hint toast is shown
+                    const isValidCheckOutDay = isFunctionallyValidCheckOut && showCheckOutHint;
+
+                    let cellStyle = 'bg-emerald-50/60 border border-emerald-200/80 text-emerald-950 hover:bg-emerald-100 hover:border-emerald-400 font-bold';
                     const isFullyBooked = day.isFullyBooked && !isClosedDay;
                     const isPartiallyAvailable = day.isBlocked && !day.isFullyBooked && !isClosedDay;
+                    const isCheckInOnlyDay = hasCheckIn(day.dateStr, selectedAptId) && !day.hasCheckOutOnly && !day.hasTurnover && !isClosedDay && !day.isPast;
+                    const isCheckOutOnlyDay = day.hasCheckOutOnly && !day.hasTurnover && !isClosedDay && !day.isPast;
                     const availableUnits = day.availableUnits;
                     const totalUnits = day.totalUnits || 2;
                     
                     if (isClosedDay) {
                       cellStyle = 'bg-amber-50/90 border border-amber-400 text-amber-800 hover:bg-amber-100 font-bold';
+                    } else if (isValidCheckOutDay) {
+                      // Valid check-out day: show as selectable (green) even if fully booked
+                      cellStyle = 'bg-emerald-50 border-2 border-emerald-500 text-emerald-900 hover:bg-emerald-100 font-bold shadow-sm';
                     } else if (isFullyBooked) {
                       cellStyle = 'bg-red-50/90 border border-red-300 text-red-700 hover:bg-red-100 font-bold';
                     } else if (day.isPast) {
                       cellStyle = 'bg-gray-100/70 border border-gray-200 text-gray-400 cursor-not-allowed opacity-40';
-                    } else if (isCheckIn || isCheckOut) {
+                    } else if (isCheckInOnlyDay) {
+                      cellStyle = 'bg-red-50 border-2 border-red-500 text-red-900 hover:bg-red-100 font-bold shadow-sm';
+                    } else if (isCheckOutOnlyDay) {
+                      cellStyle = 'bg-emerald-50 border-2 border-emerald-500 text-emerald-900 hover:bg-emerald-100 font-bold shadow-sm';
+                    } else if (isCheckIn || isCheckOut || isInRange) {
                       cellStyle = 'bg-[#570A1B] text-[#FFF9F1] font-bold shadow-md ring-2 ring-[#C6A16B] border border-[#C6A16B]';
-                    } else if (isInRange) {
-                      cellStyle = 'bg-[#C6A16B]/30 border-y border-[#C6A16B]/60 text-[#570A1B] font-bold';
                     }
 
                     return (
@@ -1195,10 +1306,16 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                         title={
                           day.isBlocked && day.blockReason === 'closed'
                             ? `مغلق من الإدارة (${day.dateStr})`
+                            : isValidCheckOutDay
+                            ? `اختر كمغادرة (${day.dateStr}) - متاح للحجز من ${checkIn} (الوحدة تترك 1:00 م)`
                             : isFullyBooked
                             ? `محجوز بالكامل (${day.dateStr}) - 0 وحدة متاحة`
                             : day.isPast 
                             ? `تاريخ سابق (${day.dateStr})` 
+                            : isCheckInOnlyDay
+                            ? `محجوز للليلة (${day.dateStr}) - وصول 4:00 م، الوحدة مشغولة للضيوف الجدد`
+                            : isCheckOutOnlyDay
+                            ? `متاح للحجز (${day.dateStr}) - ${availableUnits} من ${totalUnits} وحدات متاحة (مغادرة فقط: الضيوف يغادرون 1:00 م، متاح للوصول 4:00 م)`
                             : isPartiallyAvailable
                             ? `متاح للحجز (${day.dateStr}) - ${availableUnits} من ${totalUnits} وحدات متاحة`
                             : `متاح للحجز (${day.dateStr}) - ${availableUnits} وحدات متاحة`
@@ -1214,18 +1331,56 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                             مغلق
                           </span>
                         )}
-                        {isFullyBooked && !isCheckIn && !isCheckOut && (
+                        {isFullyBooked && !isCheckIn && !isCheckOut && !isValidCheckOutDay && (
                           <span className="text-[9px] font-alexandria font-bold text-red-600 leading-none mt-1">
                             محجوز بالكامل
                           </span>
                         )}
 
-                        {!day.isBlocked && !day.isPast && !isCheckIn && !isCheckOut && !isInRange && (
+                        {!day.isBlocked && !day.isPast && !isCheckIn && !isCheckOut && !isInRange && !isCheckOutOnlyDay && !isCheckInOnlyDay && !isValidCheckOutDay && (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1"></span>
                         )}
 
                         {isPartiallyAvailable && !day.isPast && !isCheckIn && !isCheckOut && !isInRange && (
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1"></span>
+                        )}
+
+                        {/* In-range days: green dot to show they're part of the stay */}
+                        {isInRange && !isCheckIn && !isCheckOut && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#C6A16B] mt-1"></span>
+                        )}
+
+                        {/* Valid check-out day: show as selectable for check-out */}
+                        {isValidCheckOutDay && !isCheckIn && !isCheckOut && !isInRange && (
+                          <>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-0.5"></span>
+                            <span className="text-[8px] font-alexandria font-bold text-emerald-700 leading-none mt-0.5 flex items-center gap-0.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              اختر كمغادرة
+                            </span>
+                          </>
+                        )}
+
+                        {/* Check-in only day: unit occupied for the night (guest arrives 4 PM) */}
+                        {isCheckInOnlyDay && !isCheckIn && !isCheckOut && !isInRange && (
+                          <>
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-500 mt-0.5"></span>
+                            <span className="text-[8px] font-alexandria font-bold text-red-700 leading-none mt-0.5 flex items-center gap-0.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                              وصول فقط
+                            </span>
+                          </>
+                        )}
+
+                        {/* Check-out only day: available for new check-in after 1 PM checkout */}
+                        {isCheckOutOnlyDay && !isCheckIn && !isCheckOut && !isInRange && (
+                          <>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-0.5"></span>
+                            <span className="text-[8px] font-alexandria font-bold text-emerald-700 leading-none mt-0.5 flex items-center gap-0.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              مغادرة فقط
+                            </span>
+                          </>
                         )}
 
                         {isCheckIn && (
@@ -1237,6 +1392,20 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                         {isCheckOut && (
                           <span className="text-[8px] font-alexandria font-bold text-[#C6A16B] leading-none mt-0.5">
                             مغادرة
+                          </span>
+                        )}
+
+                        {/* Turnover: check-out morning + check-in afternoon same day */}
+                        {day.hasTurnover && !isCheckIn && !isCheckOut && !isInRange && (
+                          <span className="text-[8px] font-alexandria font-bold text-emerald-700 leading-none mt-0.5">
+                            مغادرة فقط
+                          </span>
+                        )}
+
+                        {/* Pure check-out only: unit available for new check-in */}
+                        {day.hasCheckOutOnly && !day.hasTurnover && !isCheckIn && !isCheckOut && !isInRange && !isCheckOutOnlyDay && (
+                          <span className="text-[8px] font-alexandria font-bold text-emerald-700 leading-none mt-0.5">
+                            مغادرة فقط
                           </span>
                         )}
                       </button>
@@ -1423,9 +1592,6 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                     
                     return (
                       <>
-                        <div className="text-[9px] text-[#3A2522]/70">
-                          متاح {maxAvailable} من {totalUnits} وحدات لهذه الفترة
-                        </div>
                         {/* Increment/Decrement Controls */}
                         <div className="flex items-center gap-1 bg-white rounded-lg border border-[#C6A16B]/40 p-0.5 shadow-xs">
                           <button

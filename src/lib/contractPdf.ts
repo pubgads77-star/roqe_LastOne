@@ -64,7 +64,7 @@ const buildContractData = (booking: Booking): ContractData => {
   const paymentStatusText =
     booking.paymentStatus === 'paid'
       ? 'تم الدفع'
-      : 'غير مدفوع يرجى السداد بسرعه';
+      : 'غير مدفوع';
 
   return {
     bookingNumber: safeValue(booking.bookingNumber),

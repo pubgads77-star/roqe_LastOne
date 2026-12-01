@@ -9,7 +9,7 @@ import {
   Wind 
 } from 'lucide-react';
 
-export const FeaturesSection: React.FC = () => {
+export const FeaturesSection: React.FC<{ onNavigate?: (view: string) => void }> = ({ onNavigate }) => {
   const vipFeatures = [
     {
       icon: <Wifi className="w-6 h-6 text-[#C6A16B]" />,
@@ -49,10 +49,49 @@ export const FeaturesSection: React.FC = () => {
         
         {/* Section Heading */}
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#570A1B]/10 text-[#570A1B] text-xs font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-[#C6A16B]" />
-            <span>معايير الفخامة والراحة الفندقية</span>
+          
+{/* Nearby Landmarks Button - Two lines with subtitle (moved up) */}
+            <div className="-mt-10 sm:-mt-5 space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate?.('location');
+                // Wait for view change and render, then scroll to landmarks section
+                setTimeout(() => {
+                  const section = document.getElementById('landmarks-section');
+                  if (section) {
+                    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }, 100);
+              }}
+              className="inline-flex flex-col items-center gap-1 px-14 py-3.5 rounded-2xl bg-gradient-to-r from-[#570A1B] via-[#6b0f24] to-[#570A1B] text-[#FFF9F1] font-alexandria font-medium text-xs sm:text-sm tracking-wider hover:from-[#6b0f24] hover:via-[#570A1B] hover:to-[#6b0f24] hover:shadow-[0_10px_30px_rgba(87,10,27,0.4)] hover:scale-[1.02] transition-all duration-300 border border-[#C6A16B]/40 shadow-sm cursor-pointer"
+            >
+              <span
+    className="block whitespace-nowrap"
+    style={{
+      transform: "scaleX(1.35)",
+      transformOrigin: "center",
+    }}
+  >
+    أبرز المعالم والوجهات
+  </span>
+              <span
+    className="block whitespace-nowrap"
+    style={{
+      transform: "scaleX(1.35)",
+      transformOrigin: "center",
+    }}
+  >
+    والخدمات القريبة
+  </span>
+            </button>
+            <p className="text-[10px] sm:text-xs text-[#3A2522]/80 font-medium leading-relaxed max-w-xs mx-auto">
+              اضغط لمعرفة قائمة مختارة ومحدثة لأشهر الأماكن والخدمات القريبة
+            </p>
+            {/* Gold line copy under subtitle */}
+            <div className="w-16 h-1 bg-[#C6A16B] mx-auto rounded-full"></div>
           </div>
+
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#570A1B]">
             تجهيزات وخدمات VIP متكاملة
           </h2>

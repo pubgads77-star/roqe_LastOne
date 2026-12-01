@@ -276,12 +276,10 @@ export const Header: React.FC<HeaderProps> = ({
                   title="المالك / أحمد الحارثي - اضغط للمزيد"
                   aria-label="المالك أحمد الحارثي"
                 >
-                  <div className="w-full h-full rounded-[9px] overflow-hidden bg-[#3a0511] flex items-center justify-center relative">
-                    <img
-                      src="/assets/aistudio/WhatsApp_Image_2026-11-09_at_11.47.11_AM_469519d1.jpeg"
-                      alt="المالك أحمد الحارثي"
-                      className="w-full h-full object-cover object-[center_30%] scale-[1.25] -translate-y-1.5 group-hover:scale-135 transition-transform duration-300 select-none pointer-events-none"
-                    />
+                  <div className="w-full h-full rounded-[9px] overflow-hidden bg-[#570A1B] flex items-center justify-center relative group-hover:bg-[#84394A] transition-all duration-300">
+                    <span className="font-alexandria font-extrabold text-lg sm:text-xl text-[#C6A16B] tracking-widest select-none pointer-events-none" style={{fontFamily: 'Georgia, serif'}}>
+                      RO
+                    </span>
                   </div>
                 </button>
                 <span className="text-[8px] sm:text-[9.5px] font-alexandria font-bold text-[#C6A16B] tracking-tight leading-none text-center whitespace-nowrap mt-1 drop-shadow-sm select-none">

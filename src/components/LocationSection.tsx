@@ -52,7 +52,7 @@ export const LocationSection: React.FC = () => {
             <Sparkles className="w-3.5 h-3.5 text-[#C6A16B]" />
             <span>موقع استراتيجي وهادئ</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#570A1B]">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#FFF9F1] bg-[#570A1B] px-4 py-2 rounded-xl inline-block">
             في قلب أرقى أحياء الطائف (حي النسيم)
           </h2>
           <div className="w-16 h-1 bg-[#C6A16B] mx-auto rounded-full"></div>
@@ -123,7 +123,7 @@ export const LocationSection: React.FC = () => {
         {/* ========================================================
             أبرز المعالم والوجهات القريبة المحدثة بالكامل
         ======================================================== */}
-        <div className="space-y-6 pt-4 text-right">
+        <div id="landmarks-section" className="space-y-6 pt-4 text-right">
           <div className="border-b border-[#C6A16B]/40 pb-4">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#C6A16B] bg-[#570A1B] px-3 py-1 rounded-full">

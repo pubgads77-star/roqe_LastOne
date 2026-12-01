@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Maximize2, 
   Bed, 
@@ -13,7 +13,6 @@ import {
   Clock,
   Key,
   Layers,
-  Share2,
   Tv,
   Coffee,
   Car,
@@ -25,7 +24,9 @@ import {
 } from 'lucide-react';
 import { APARTMENTS, Apartment, SITE_INFO } from '../data/apartmentsData';
 import { ImageLightboxModal } from './ImageLightboxModal';
+import { LoadingScreen } from './LoadingScreen';
 import { db, collection, query, onSnapshot } from '../lib/firebase';
+import { useApartmentPriceOverrides } from '../hooks';
 
 interface ApartmentsShowcaseProps {
   selectedApartmentId?: string;
@@ -41,10 +42,21 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
   // Real-time apartment prices from Firestore
   const [firestoreApartments, setFirestoreApartments] = useState<Apartment[]>([]);
   const [apartmentsLoading, setApartmentsLoading] = useState(true);
+  const [minLoadingPassed, setMinLoadingPassed] = useState(false);
+  const mountedRef = useRef(true);
+
+  // Ensure minimum 4 seconds loading screen display
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setMinLoadingPassed(true);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const q = query(collection(db, 'apartments'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (!mountedRef.current) return;
       console.log('🔥 [ApartmentsShowcase] Apartments snapshot received:', snapshot.size, 'docs');
       snapshot.docChanges().forEach(change => {
         console.log('📝 [ApartmentsShowcase] Change:', change.type, change.doc.id, change.doc.data());
@@ -63,6 +75,10 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
         const normalizedData = {
           ...data,
           id: doc.id,
+          // Ensure pricePerNight from Firestore, fallback to static data
+          pricePerNight: typeof data.pricePerNight === 'number' && data.pricePerNight > 0
+            ? data.pricePerNight
+            : (staticApt?.pricePerNight ?? 1450),
           images: data.images?.length > 0 
             ? data.images 
             : staticApt?.images?.length > 0
@@ -91,9 +107,12 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
         console.log('✅ [ApartmentsShowcase] Normalized data for', doc.id, ':', JSON.stringify(normalizedData, null, 2));
         apartmentsData.push(normalizedData as Apartment);
       });
-      setFirestoreApartments(apartmentsData);
-      setApartmentsLoading(false);
+      if (mountedRef.current) {
+        setFirestoreApartments(apartmentsData);
+        setApartmentsLoading(false);
+      }
     }, (err) => {
+      if (!mountedRef.current) return;
       if (err.name === 'AbortError' || err.code === 'aborted') return;
       console.error('Apartments listener error:', err);
       setApartmentsLoading(false);
@@ -101,15 +120,45 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
     return () => unsubscribe();
   }, []);
 
+  // Fetch price overrides for all apartments to show active/upcoming special prices
+  const { overrides: allPriceOverrides, loading: overridesLoading } = useApartmentPriceOverrides(null);
+
+  // Helper to get active or nearest upcoming override price for an apartment
+  const getDisplayPrice = (apartment: Apartment): { price: number; isOverride: boolean; overrideLabel?: string } => {
+    const today = new Date().toISOString().split('T')[0];
+    const aptOverrides = allPriceOverrides.filter(o => o.apartmentId === apartment.id);
+    
+    // Find active override (today falls within range)
+    const activeOverride = aptOverrides.find(o => o.startDate <= today && o.endDate >= today);
+    if (activeOverride) {
+      return { price: activeOverride.pricePerNight, isOverride: true, overrideLabel: 'سعر الليلة' };
+    }
+    
+    // Find nearest future override (starts within 30 days)
+    const futureOverride = aptOverrides
+      .filter(o => o.startDate > today)
+      .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+    if (futureOverride) {
+      const startDate = new Date(futureOverride.startDate);
+      const daysDiff = Math.ceil((startDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+      if (daysDiff <= 30) {
+        return { price: futureOverride.pricePerNight, isOverride: true, overrideLabel: 'سعر الليلة' };
+      }
+    }
+    
+    return { price: apartment.pricePerNight, isOverride: false };
+  };
+
   // When null: show the 2 options without images.
   // When an id is chosen: hide the 2 options and show only that apartment's details.
   const [selectedViewAptId, setSelectedViewAptId] = useState<string | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
-  const [copiedLink, setCopiedLink] = useState<boolean>(false);
 
   const apartmentsSource = firestoreApartments.length > 0 ? firestoreApartments : APARTMENTS;
   const currentApartment = apartmentsSource.find(a => a.id === (selectedViewAptId || selectedApartmentId || 'apt-01')) || apartmentsSource[0];
+  const currentDisplayPrice = getDisplayPrice(currentApartment);
+  
   const safeImages = currentApartment.images || [];
   const safeAmenities = currentApartment.amenities || [];
   const safeRules = currentApartment.rules || [];
@@ -126,14 +175,6 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 3000);
-    }
-  };
-
   const nextImage = () => {
     setActiveImageIndex((prev) => (prev + 1) % currentApartment.images.length);
   };
@@ -144,6 +185,11 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
 
   return (
     <section id="apartments" className="py-6 sm:py-10 md:py-14 bg-[#F3E2CC] text-[#3A2522]">
+      {/* Loading Screen - Minimum 4 seconds using existing LoadingScreen component */}
+      {(apartmentsLoading || overridesLoading || !minLoadingPassed) && (
+        <LoadingScreen duration={4000} />
+      )}
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
         
         {/* ========================================================
@@ -158,7 +204,7 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
                 <Sparkles className="w-3.5 h-3.5 text-[#C6A16B]" />
                 <span>شقق رُقِيّ الفندقية الفاخرة · الطائف</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#570A1B]">
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#FFF9F1] bg-[#570A1B] px-4 py-2 rounded-xl inline-block">
                 اضغط على الشقة لاستعراض تفاصيلها
               </h1>
               <div className="w-16 h-1 bg-[#C6A16B] mx-auto rounded-full"></div>
@@ -169,7 +215,9 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
 
             {/* The 2 Apartment Cards (Natural, Compact, Proportional) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6 max-w-2xl sm:max-w-3xl mx-auto">
-              {apartmentsSource.map((apt: Apartment) => (
+              {apartmentsSource.map((apt: Apartment) => {
+                const displayPrice = getDisplayPrice(apt);
+                return (
                 <div
                   key={apt.id}
                   onClick={() => handleOpenApartmentDetails(apt.id)}
@@ -292,16 +340,16 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
                       <span>استعراض التفاصيل</span>
                     </button>
 
-                    {/* Price on the Right */}
-                    <div className="text-right">
-                      <div className="text-[10px] sm:text-[11px] text-[#6C524C] font-normal leading-none mb-1">
-                        سعر الليلة الواحدة
-                      </div>
-                      <div className="flex items-baseline gap-1 justify-end">
-                        <span className="font-alexandria font-black text-xl sm:text-2xl text-[#610B1C] tracking-tight">
-                          {apt.pricePerNight.toLocaleString('ar-SA')}
+                    {/* Price on the Right - Compact & Elegant */}
+                    <div className="text-right flex-shrink-0 pr-4">
+                      <div className="flex items-baseline justify-end gap-1">
+                        <span className="text-[11px] sm:text-[12px] text-[#570A1B] font-bold whitespace-nowrap">
+                          سعر الليلة:
                         </span>
-                        <span className="font-alexandria font-bold text-xs text-[#C6A16B]">
+                        <span className="font-alexandria font-black text-lg sm:text-xl text-[#610B1C] tracking-tight whitespace-nowrap">
+                          {displayPrice.price.toLocaleString('ar-SA')}
+                        </span>
+                        <span className="font-alexandria font-bold text-[10px] sm:text-xs text-[#C6A16B]">
                           ر.س
                         </span>
                       </div>
@@ -309,7 +357,8 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
                   </div>
 
                 </div>
-              ))}
+              )
+            })}
             </div>
           </div>
         )}
@@ -333,7 +382,7 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
 
               <div className="flex items-center gap-2 text-xs sm:text-sm font-alexandria font-bold text-[#570A1B]">
                 <span className="w-2 h-2 rounded-full bg-[#C6A16B]"></span>
-                <span>تفاصيل {currentApartment.name}</span>
+                <span>تفاصيل رقي</span>
               </div>
             </div>
 
@@ -342,7 +391,7 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="px-3 py-1 rounded-full bg-[#570A1B] text-[#FFF9F1] font-bold">
-                    {currentApartment.name}
+                    رقي
                   </span>
                   <span className="px-3 py-1 rounded-full bg-[#F3E2CC] text-[#570A1B] font-medium border border-[#C6A16B]/50">
                     المساحة {currentApartment.area} م²
@@ -352,7 +401,7 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
                   </span>
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-alexandria font-bold text-[#570A1B]">
-                  {currentApartment.name} · {currentApartment.tagline}
+                  رقي · {currentApartment.tagline}
                 </h2>
                 <p className="text-xs sm:text-sm text-[#3A2522]/80 font-light max-w-2xl leading-relaxed">
                   {currentApartment.description}
@@ -362,35 +411,27 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
               {/* Price Card & CTAs */}
               <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
                 <div className="bg-[#570A1B] text-[#FFF9F1] p-4 rounded-2xl border border-[#C6A16B] text-center lg:text-left min-w-[200px]">
-                  <div className="text-[11px] text-[#C6A16B]">سعر الإقامة لليلة</div>
+                  <div className="text-[11px] text-[#FFF9F1] font-semibold">
+                    {currentDisplayPrice.isOverride ? 'سعر الليلة' : 'سعر الإقامة لليلة'}
+                  </div>
                   <div className="font-alexandria font-extrabold text-2xl text-[#FFF9F1] mt-0.5">
-                    {currentApartment.pricePerNight.toLocaleString('ar-SA')}{' '}
+                    {currentDisplayPrice.price.toLocaleString('ar-SA')}{' '}
                     <span className="text-xs font-normal text-[#C6A16B]">ر.س</span>
                   </div>
-                  <div className="text-[10px] text-[#FFF9F1]/70 mt-1">
-                    شامل الخدمات والمواقف والإنترنت
+                  <div className="text-[10px] text-[#FFF9F1]/90 mt-1 font-medium">
+                    {currentDisplayPrice.isOverride ? 'سعر خاص' : 'شامل الخدمات والمواقف والإنترنت'}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 w-full">
+                <div className="w-full">
                   <button
                     onClick={() => onBookApartment(currentApartment.id)}
-                    className="flex-1 bg-gradient-to-r from-[#C6A16B] to-[#b38d55] text-[#570A1B] hover:brightness-105 py-3 px-5 rounded-xl font-alexandria font-bold text-xs sm:text-sm shadow-md transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full bg-gradient-to-r from-[#C6A16B] to-[#b38d55] text-[#570A1B] hover:brightness-105 py-3 px-5 rounded-xl font-alexandria font-bold text-xs sm:text-sm shadow-md transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Calendar className="w-4 h-4" />
                     <span>احجز هذه الشقة الآن</span>
                   </button>
-                  <button
-                    onClick={handleShare}
-                    className="p-3 bg-[#F3E2CC] hover:bg-[#ebd3b5] text-[#570A1B] rounded-xl border border-[#C6A16B]/60 transition-colors cursor-pointer"
-                    title="مشاركة رابط الشقة"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </button>
                 </div>
-                {copiedLink && (
-                  <span className="text-xs text-emerald-700 font-bold self-center">تم نسخ الرابط بنجاح</span>
-                )}
               </div>
             </div>
 
@@ -399,7 +440,7 @@ export const ApartmentsShowcase: React.FC<ApartmentsShowcaseProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#570A1B]">
                   <Sparkles className="w-4 h-4 text-[#C6A16B]" />
-                  <span>معرض الصور (انقر على أي صورة لتكبيرها)</span>
+                  <span>معرض الصور</span>
                 </div>
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Component, ErrorInfo, ReactNode } from 'react';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { ApartmentsShowcase } from './components/ApartmentsShowcase';
@@ -16,11 +16,82 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { BookingTracker } from './components/BookingTracker';
 import { NotificationBellMobile } from './components/NotificationBellMobile';
 import { LuxuryScrollBar } from './components/LuxuryScrollBar';
-import { LoadingScreen } from './components/LoadingScreen';
-import { Booking, INITIAL_BOOKINGS } from './data/apartmentsData';
+import { INITIAL_BOOKINGS } from './data/apartmentsData';
+import type { Booking } from './data/apartmentsData';
+import { GlobalAvailabilityProvider } from './context/GlobalAvailabilityContext';
+
+// Error Boundary to catch React #310 errors and log component stack
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+  errorInfo: ErrorInfo | null;
+}
+
+class ErrorBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, ErrorBoundaryState> {
+  constructor(props: { children: ReactNode; fallback?: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null, errorInfo: null };
+  }
+
+  static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+    this.setState({ error, errorInfo });
+    console.error('🔴 [ErrorBoundary] Caught error:', error);
+    console.error('🔴 [ErrorBoundary] Component stack:', errorInfo.componentStack);
+  }
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      if (this.props.fallback) {
+        return this.props.fallback;
+      }
+      return (
+        <div className="min-h-screen bg-[#F3E2CC] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-8 max-w-md text-center border border-red-200 shadow-lg">
+            <div className="w-16 h-16 mx-auto mb-4 bg-red-100 rounded-full flex items-center justify-center">
+              <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <h2 className="font-alexandria text-xl font-bold text-[#570A1B] mb-2">حدث خطأ في العرض</h2>
+            <p className="text-sm text-[#3A2522]/70 mb-4">{this.state.error?.message}</p>
+            <details className="text-left text-xs text-red-600 bg-red-50 p-3 rounded max-h-60 overflow-auto">
+              <summary className="font-bold mb-2">تفاصيل الخطأ (للتصحيح)</summary>
+              <pre>{this.state.error?.stack}</pre>
+              <hr className="my-2" />
+              <pre>{this.state.errorInfo?.componentStack}</pre>
+            </details>
+            <button
+              onClick={() => this.setState({ hasError: false, error: null, errorInfo: null })}
+              className="mt-4 bg-[#570A1B] text-white px-6 py-2 rounded-lg font-alexandria font-bold hover:bg-[#84394A]"
+            >
+              محاولة مرة أخرى
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// Named export for reuse in AdminDashboard tabs
+export { ErrorBoundary };
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<string>('home');
+  // Initialize currentView from URL query param ?section=landmarks
+  const getInitialView = (): string => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('section') === 'landmarks') return 'location';
+    }
+    return 'home';
+  };
+
+  const [currentView, setCurrentView] = useState<string>(getInitialView);
   const [selectedApartmentId, setSelectedApartmentId] = useState<string>('apt-01');
   const [activeBooking, setActiveBooking] = useState<Booking | null>(null);
   const [showBookingTracker, setShowBookingTracker] = useState(false);
@@ -39,10 +110,24 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Scroll to top on view changes
+  // Scroll to top on view changes (except when deep-linking to landmarks)
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const params = new URLSearchParams(window.location.search);
+    const isDeepLink = params.get('section') === 'landmarks';
+    if (!isDeepLink) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, [currentView, selectedApartmentId]);
+
+  // Scroll to landmarks section after render when deep-linked
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('section') === 'landmarks' && currentView === 'location') {
+      setTimeout(() => {
+        document.getElementById('landmarks-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [currentView]);
 
   // Listen for booking completion from BookingWizard
   useEffect(() => {
@@ -88,25 +173,23 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F3E2CC] text-[#3A2522] flex flex-col font-sans selection:bg-[#570A1B] selection:text-[#FFF9F1]">
-      
-      {/* Initial Entry Luxury Loading Screen with Backdrop Blur & Spinner */}
-      <LoadingScreen />
-
-      {/* Luxury Gold Scroll Progress Indicator */}
-      <div 
-        className="no-print fixed top-0 right-0 h-[2.5px] bg-gradient-to-l from-[#C6A16B] via-[#ebd2a9] to-[#C6A16B] z-50 transition-all duration-150 ease-out shadow-[0_0_8px_rgba(198,161,107,0.8)] pointer-events-none"
-        style={{ width: `${scrollProgress}%` }}
-      />
-
-      {/* Top Header - hidden during full A4 print */}
-      <div className="no-print">
-        <Header
-          currentView={currentView}
-          onNavigate={handleNavigate}
-          onOpenBooking={handleOpenBooking}
+    <GlobalAvailabilityProvider>
+      <div className="min-h-screen bg-[#F3E2CC] text-[#3A2522] flex flex-col font-sans selection:bg-[#570A1B] selection:text-[#FFF9F1]">
+        
+        {/* Luxury Gold Scroll Progress Indicator */}
+        <div 
+          className="no-print fixed top-0 right-0 h-[2.5px] bg-gradient-to-l from-[#C6A16B] via-[#ebd2a9] to-[#C6A16B] z-50 transition-all duration-150 ease-out shadow-[0_0_8px_rgba(198,161,107,0.8)] pointer-events-none"
+          style={{ width: `${scrollProgress}%` }}
         />
-      </div>
+
+        {/* Top Header - hidden during full A4 print */}
+        <div className="no-print">
+          <Header
+            currentView={currentView}
+            onNavigate={handleNavigate}
+            onOpenBooking={handleOpenBooking}
+          />
+        </div>
 
       {/* Main Content Router */}
       <main className="flex-1">
@@ -119,7 +202,7 @@ export default function App() {
               onSelectApartment={handleSelectApartment}
             />
             {/* White VIP Features & Amenities section - Home page ends strictly at 8th card */}
-            <FeaturesSection />
+            <FeaturesSection onNavigate={handleNavigate} />
           </>
         )}
 
@@ -190,9 +273,13 @@ export default function App() {
 
         {/* ADMIN DASHBOARD */}
         {currentView === 'admin' && (
-          <AdminDashboard
-            onBackToSite={() => setCurrentView('home')}
-          />
+          <ErrorBoundary
+            fallback={<div className="min-h-screen bg-[#F3E2CC] flex items-center justify-center p-4" />}
+          >
+            <AdminDashboard
+              onBackToSite={() => setCurrentView('home')}
+            />
+          </ErrorBoundary>
         )}
       </main>
 
@@ -227,5 +314,6 @@ export default function App() {
       <LuxuryScrollBar currentView={currentView} />
 
     </div>
-  );
+  </GlobalAvailabilityProvider>
+);
 }

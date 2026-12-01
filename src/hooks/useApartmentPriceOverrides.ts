@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo, useCallback } from 'react';
+﻿import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
@@ -42,34 +42,59 @@ export function useApartmentPriceOverrides(apartmentId?: string | null): UseApar
   const [overrides, setOverrides] = useState<ApartmentPriceOverride[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const overridesRef = useRef(overrides);
 
   useEffect(() => {
+    overridesRef.current = overrides;
+  }, [overrides]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!mountedRef.current) return;
+    
     setLoading(true);
     setError(null);
     const col = collection(db, 'apartmentPriceOverrides');
     const q = apartmentId ? query(col, where('apartmentId', '==', apartmentId)) : query(col);
     const unsub = onSnapshot(q, (snap) => {
+      if (!mountedRef.current) return;
       const data: ApartmentPriceOverride[] = [];
       snap.forEach((d) => {
         const v = d.data() as any;
         data.push({
           id: d.id,
-          apartmentId: v.apartmentId || '',
-          startDate: v.startDate || '',
-          endDate: v.endDate || '',
-          pricePerNight: Number(v.pricePerNight) || 0,
-          createdAt: v.createdAt,
+          apartmentId: String(v.apartmentId ?? ''),
+          startDate: String(v.startDate ?? ''),
+          endDate: String(v.endDate ?? ''),
+          pricePerNight: Number(v.pricePerNight ?? 0),
+          createdAt: v.createdAt?.toDate?.()?.toISOString() || String(v.createdAt ?? ''),
         });
       });
       data.sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
-      setOverrides(data);
-      setLoading(false);
+      if (mountedRef.current) {
+        setOverrides(data);
+        setLoading(false);
+      }
     }, (err) => {
+      if (!mountedRef.current) return;
+      if (err.name === 'AbortError' || err.code === 'aborted' || err.message?.includes('aborted')) {
+        return;
+      }
       console.error('apartmentPriceOverrides listener error:', err);
       setError('فشل في تحميل فترات الأسعار');
       setLoading(false);
     });
-    return () => unsub();
+    return () => {
+      const result = unsub() as Promise<void> | void;
+      if (result && typeof (result as Promise<void>).catch === 'function') {
+        (result as Promise<void>).catch(() => {});
+      }
+    };
   }, [apartmentId]);
 
   const addOverride = useCallback(async (aptId: string, startDate: string, endDate: string, pricePerNight: number) => {
@@ -77,7 +102,7 @@ export function useApartmentPriceOverrides(apartmentId?: string | null): UseApar
     if (endDate < startDate) throw new Error('تاريخ النهاية يجب أن يكون بعد تاريخ البداية أو مساوياً له');
     if (!Number.isFinite(pricePerNight) || pricePerNight <= 0) throw new Error('سعر الليلة يجب أن يكون رقماً أكبر من صفر');
     // Prevent overlap (per apartment) - check against current known overrides for same apartment
-    const conflict = overrides.find(o => o.apartmentId === aptId && rangesOverlap(startDate, endDate, o.startDate, o.endDate));
+    const conflict = overridesRef.current.find(o => o.apartmentId === aptId && rangesOverlap(startDate, endDate, o.startDate, o.endDate));
     if (conflict) {
       throw new Error(`تعارض في الفترات: توجد فترة سعر أخرى (${conflict.startDate} إلى ${conflict.endDate}). لا يمكن حفظ فترات أسعار متداخلة.`);
     }
@@ -88,7 +113,7 @@ export function useApartmentPriceOverrides(apartmentId?: string | null): UseApar
       pricePerNight: Math.round(pricePerNight),
       createdAt: serverTimestamp(),
     });
-  }, [overrides]);
+  }, []);
 
   const removeOverride = useCallback(async (id: string) => {
     await deleteDoc(doc(db, 'apartmentPriceOverrides', id));

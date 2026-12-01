@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, 
   X, 
@@ -36,6 +36,12 @@ export const BookingTracker: React.FC<BookingTrackerProps> = ({ isOpen, onClose 
   const [booking, setBooking] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [liveListener, setLiveListener] = useState<(() => void) | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const handleSearch = async () => {
     if (!bookingNumber.trim()) {
@@ -66,16 +72,72 @@ export const BookingTracker: React.FC<BookingTrackerProps> = ({ isOpen, onClose 
         return;
       }
 
-      const bookingData = { id: bookingSnap.id, ...bookingSnap.data() };
+      const rawData = bookingSnap.data();
+      const bookingData = {
+        id: bookingSnap.id,
+        bookingNumber: String(rawData.bookingNumber ?? bookingSnap.id),
+        apartmentId: String(rawData.apartmentId ?? ''),
+        apartmentName: String(rawData.apartmentName ?? ''),
+        guestName: String(rawData.guestName ?? ''),
+        guestIdNumber: String(rawData.guestIdNumber ?? ''),
+        guestPhone: String(rawData.guestPhone ?? ''),
+        guestEmail: String(rawData.guestEmail ?? ''),
+        guestCount: Number(rawData.guestCount ?? 1),
+        apartmentsCount: Number(rawData.apartmentsCount ?? 1),
+        checkInDate: String(rawData.checkInDate ?? ''),
+        checkOutDate: String(rawData.checkOutDate ?? ''),
+        nights: Number(rawData.nights ?? 1),
+        pricePerNight: Number(rawData.pricePerNight ?? 0),
+        subtotal: Number(rawData.subtotal ?? 0),
+        serviceFee: Number(rawData.serviceFee ?? 0),
+        deposit: Number(rawData.deposit ?? 0),
+        totalAmount: Number(rawData.totalAmount ?? 0),
+        notes: rawData.notes ? String(rawData.notes) : undefined,
+        status: String(rawData.status ?? 'pending'),
+        paymentStatus: rawData.paymentStatus === 'paid' ? 'paid' : 'unpaid',
+        createdAt: rawData.createdAt?.toDate?.()?.toISOString() || String(rawData.createdAt ?? new Date().toISOString()),
+        updatedAt: rawData.updatedAt?.toDate?.()?.toISOString(),
+        guestClientId: rawData.guestClientId ? String(rawData.guestClientId) : undefined,
+        source: rawData.source ? String(rawData.source) : undefined,
+      };
       
       setBooking(bookingData);
       
       // Set up real-time listener for status changes
       const unsubscribe = onSnapshot(bookingRef, (snap) => {
+        if (!mountedRef.current) return;
         if (snap.exists()) {
-          setBooking({ id: snap.id, ...snap.data() });
+          const rd = snap.data();
+          setBooking({
+            id: snap.id,
+            bookingNumber: String(rd.bookingNumber ?? snap.id),
+            apartmentId: String(rd.apartmentId ?? ''),
+            apartmentName: String(rd.apartmentName ?? ''),
+            guestName: String(rd.guestName ?? ''),
+            guestIdNumber: String(rd.guestIdNumber ?? ''),
+            guestPhone: String(rd.guestPhone ?? ''),
+            guestEmail: String(rd.guestEmail ?? ''),
+            guestCount: Number(rd.guestCount ?? 1),
+            apartmentsCount: Number(rd.apartmentsCount ?? 1),
+            checkInDate: String(rd.checkInDate ?? ''),
+            checkOutDate: String(rd.checkOutDate ?? ''),
+            nights: Number(rd.nights ?? 1),
+            pricePerNight: Number(rd.pricePerNight ?? 0),
+            subtotal: Number(rd.subtotal ?? 0),
+            serviceFee: Number(rd.serviceFee ?? 0),
+            deposit: Number(rd.deposit ?? 0),
+            totalAmount: Number(rd.totalAmount ?? 0),
+            notes: rd.notes ? String(rd.notes) : undefined,
+            status: String(rd.status ?? 'pending'),
+            paymentStatus: rd.paymentStatus === 'paid' ? 'paid' : 'unpaid',
+            createdAt: rd.createdAt?.toDate?.()?.toISOString() || String(rd.createdAt ?? new Date().toISOString()),
+            updatedAt: rd.updatedAt?.toDate?.()?.toISOString(),
+            guestClientId: rd.guestClientId ? String(rd.guestClientId) : undefined,
+            source: rd.source ? String(rd.source) : undefined,
+          });
         }
       }, (err) => {
+        if (!mountedRef.current) return;
         // Ignore AbortError - it's normal when listener is cancelled
         if (err.name === 'AbortError' || err.code === 'aborted') {
           return;
@@ -315,7 +377,7 @@ export const BookingTracker: React.FC<BookingTrackerProps> = ({ isOpen, onClose 
                 <button
                   onClick={() => {
                     const msg = `السلام عليكم، ${booking.status === 'pending' ? 'أود إرسال إيصال التحويل لحجز' : 'استفسار عن حجز'} رقم ${booking.bookingNumber}`;
-                    window.open(`https://wa.me/966595812059?text=${encodeURIComponent(msg)}`, '_blank');
+                    window.open(`https://wa.me/966583660891?text=${encodeURIComponent(msg)}`, '_blank');
                   }}
                   className="flex-1 bg-[#25D366] hover:bg-[#20ba5a] text-white py-3 rounded-xl font-alexandria font-bold text-sm transition-colors flex items-center justify-center gap-2"
                 >

@@ -13,7 +13,7 @@ export const ContactSection: React.FC = () => {
             <Sparkles className="w-3.5 h-3.5 text-[#C6A16B]" />
             <span>خدمة الضيافة والاستقبال المباشر</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#570A1B]">
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-alexandria font-bold text-[#FFF9F1] bg-[#570A1B] px-4 py-2 rounded-xl inline-block">
             تواصل معنا مباشرة
           </h2>
           <div className="w-16 h-1 bg-[#C6A16B] mx-auto rounded-full"></div>

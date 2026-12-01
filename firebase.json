@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "target": "iCal",
     "public": "dist",
     "ignore": [
       "firebase.json",

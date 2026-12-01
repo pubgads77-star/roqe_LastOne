@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, X, Trash2 } from 'lucide-react';
 import { getClientId, getNotifications, getUnreadCount, markNotificationAsRead, markAllNotificationsAsRead, listenForNotifications, Notification } from '../lib/clientId';
 
 interface NotificationBellMobileProps {
@@ -63,9 +63,9 @@ export const NotificationBellMobile: React.FC<NotificationBellMobileProps> = ({
   if (currentView !== 'home') return null;
 
   return (
-    <div className="fixed bottom-24 right-4 z-40">
+    <>
       {/* Notification Bell Floating Button */}
-      <div className="relative">
+      <div className="fixed bottom-24 right-4 z-40">
         <button
           onClick={handleBellClick}
           className="group relative flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-[#570A1B] via-[#731326] to-[#570A1B] text-white shadow-[0_8px_25px_rgba(87,10,27,0.45)] hover:brightness-105 hover:shadow-[0_12px_30px_rgba(87,10,27,0.55)] transition-all duration-300 border border-[#C6A16B]/40 active:scale-95"
@@ -89,15 +89,20 @@ export const NotificationBellMobile: React.FC<NotificationBellMobileProps> = ({
           {/* Subtle gold accent ring */}
           <span className="absolute inset-0 rounded-2xl border border-[#C6A16B]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
         </button>
+      </div>
 
-        {/* Notifications Dropdown */}
-        {notificationsOpen && (
-          <div
-            ref={notificationsRef}
-            className="absolute right-0 bottom-full mb-4 w-86 bg-[#FFF9F1] border-2 border-[#C6A16B] rounded-3xl shadow-[0_20px_50px_rgba(30,2,8,0.35)] overflow-hidden z-50 animate-in fade-in-10 zoom-in-95 duration-300"
-          >
+      {/* Notifications Dropdown - Centered Modal */}
+      {notificationsOpen && (
+        <div
+          ref={notificationsRef}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          {/* Backdrop overlay */}
+          <div className="absolute inset-0 bg-black/20 backdrop-blur-sm" onClick={() => setNotificationsOpen(false)} />
+          
+          <div className="relative w-full max-w-[calc(100vw-1rem)] sm:max-w-86 lg:max-w-90 max-h-[70vh] sm:max-h-[75vh] lg:max-h-[80vh] bg-[#FFF9F1] border-2 border-[#C6A16B] rounded-3xl shadow-[0_25px_60px_rgba(30,2,8,0.4)] flex flex-col overflow-hidden animate-in fade-in-10 zoom-in-95 duration-300">
             {/* Header with gradient background */}
-            <div className="relative p-5 border-b border-[#C6A16B]/30 bg-gradient-to-r from-[#570A1B] via-[#731326] to-[#570A1B]">
+            <div className="relative p-5 border-b border-[#C6A16B]/30 bg-gradient-to-r from-[#570A1B] via-[#731326] to-[#570A1B] flex-shrink-0">
               {/* Decorative gold accents */}
               <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(198,161,107,0.08)_0%,_transparent_70%)] pointer-events-none" />
               
@@ -108,19 +113,28 @@ export const NotificationBellMobile: React.FC<NotificationBellMobileProps> = ({
                   </div>
                   <h3 className="font-alexandria font-bold text-xl text-white drop-shadow-sm">الإشعارات</h3>
                 </div>
-                {unreadCount > 0 && (
+                <div className="flex items-center gap-2">
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={handleMarkAllAsRead}
+                      className="text-sm text-white hover:text-[#C6A16B] font-semibold px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/20 transition-all duration-200"
+                    >
+                      قراءة الكل
+                    </button>
+                  )}
                   <button
-                    onClick={handleMarkAllAsRead}
-                    className="text-sm text-white hover:text-[#C6A16B] font-semibold px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/20 transition-all duration-200"
+                    onClick={() => setNotificationsOpen(false)}
+                    className="p-2 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/20 text-white hover:text-[#C6A16B] transition-all duration-200"
+                    aria-label="إغلاق"
                   >
-                    قراءة الكل
+                    <X className="w-5 h-5 strokeWidth={2.5}" />
                   </button>
-                )}
+                </div>
               </div>
             </div>
 
             {/* Notifications List */}
-            <div className="max-h-[65vh] overflow-y-auto bg-[#FFF9F1]">
+            <div className="flex-1 min-h-0 overflow-y-auto bg-[#FFF9F1]">
               {notifications.length === 0 ? (
                 <div className="relative p-10 space-y-4 text-center">
                   <div className="relative w-20 h-20 mx-auto bg-gradient-to-br from-gray-200 via-gray-300 to-gray-400 rounded-2xl flex items-center justify-center shadow-inner">
@@ -157,6 +171,7 @@ export const NotificationBellMobile: React.FC<NotificationBellMobileProps> = ({
                           notification.type === 'booking_confirmed' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' :
                           notification.type === 'booking_cancelled' ? 'bg-red-50 text-red-600 border border-red-200' :
                           notification.type === 'booking_completed' ? 'bg-blue-50 text-blue-600 border border-blue-200' :
+                          notification.type === 'booking_deleted' ? 'bg-red-50 text-red-600 border border-red-200' :
                           'bg-amber-50 text-amber-600 border border-amber-200'
                         }`}>
                           {notification.type === 'booking_confirmed' && (
@@ -173,6 +188,9 @@ export const NotificationBellMobile: React.FC<NotificationBellMobileProps> = ({
                             <svg className="w-7 h-7 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
+                          )}
+                          {notification.type === 'booking_deleted' && (
+                            <Trash2 className="w-7 h-7 text-red-600" strokeWidth={2.5} />
                           )}
                           {notification.type === 'booking_pending' && (
                             <svg className="w-7 h-7 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -217,8 +235,8 @@ export const NotificationBellMobile: React.FC<NotificationBellMobileProps> = ({
               )}
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </>
   );
 };

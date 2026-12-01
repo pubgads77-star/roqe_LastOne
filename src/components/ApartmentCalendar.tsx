@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Calendar, X, Eye, ChevronLeft, ChevronRight, Loader2, ShieldCheck, AlertCircle, ArrowRight, Building2 } from 'lucide-react';
 import { Booking, APARTMENTS, Apartment } from '../data/apartmentsData';
 import { db, collection, query, where, orderBy, onSnapshot } from '../lib/firebase';
@@ -63,7 +63,6 @@ interface ClosureBlock {
 export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) => {
   const [selectedAptId, setSelectedAptId] = useState<string | null>(null);
   const [aptLoading, setAptLoading] = useState(false);
-  const [aptLoadStart, setAptLoadStart] = useState<number | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [viewDate, setViewDate] = useState(new Date());
@@ -72,6 +71,13 @@ export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) 
   const [closuresLoading, setClosuresLoading] = useState(false);
   const [monthView, setMonthView] = useState<number>(new Date().getMonth());
   const [yearView, setYearView] = useState<number>(new Date().getFullYear());
+  const mountedRef = useRef(true);
+  const aptLoadStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const apt = APARTMENTS.find(a => a.id === selectedAptId);
   const year = yearView;
@@ -86,12 +92,12 @@ export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) 
       setBookingsLoading(false);
       setClosuresLoading(false);
       setAptLoading(false);
-      setAptLoadStart(null);
+      aptLoadStartRef.current = null;
       return;
     }
 
     setAptLoading(true);
-    setAptLoadStart(Date.now());
+    aptLoadStartRef.current = Date.now();
 
     const q = query(
       collection(db, 'bookings'),
@@ -100,42 +106,47 @@ export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) 
     );
 
     const unsub = onSnapshot(q, (snapshot) => {
+      if (!mountedRef.current) return;
       const data: Booking[] = [];
       snapshot.forEach((doc) => {
         const d = doc.data();
-        data.push({
+data.push({
           id: doc.id,
-          bookingNumber: d.bookingNumber || doc.id,
-          apartmentId: d.apartmentId || '',
-          apartmentName: d.apartmentName || '',
-          guestName: d.guestName || '',
-          guestIdNumber: d.guestIdNumber || '',
-          guestPhone: d.guestPhone || '',
-          guestEmail: d.guestEmail || '',
-          guestCount: d.guestCount || 1,
-          checkInDate: d.checkInDate || '',
-          checkOutDate: d.checkOutDate || '',
-          nights: d.nights || 1,
-          pricePerNight: d.pricePerNight || 0,
-          subtotal: d.subtotal || 0,
-          serviceFee: d.serviceFee || 0,
-          deposit: d.deposit || 0,
-          totalAmount: d.totalAmount || 0,
-          notes: d.notes,
-          status: d.status || 'pending',
+          bookingNumber: String(d.bookingNumber ?? doc.id),
+          apartmentId: String(d.apartmentId ?? ''),
+          apartmentName: String(d.apartmentName ?? ''),
+          guestName: String(d.guestName ?? ''),
+          guestIdNumber: String(d.guestIdNumber ?? ''),
+          guestPhone: String(d.guestPhone ?? ''),
+          guestEmail: String(d.guestEmail ?? ''),
+          guestCount: Number(d.guestCount ?? 1),
+          apartmentsCount: Number(d.apartmentsCount ?? 1),
+          checkInDate: String(d.checkInDate ?? ''),
+          checkOutDate: String(d.checkOutDate ?? ''),
+          nights: Number(d.nights ?? 1),
+          pricePerNight: Number(d.pricePerNight ?? 0),
+          subtotal: Number(d.subtotal ?? 0),
+          serviceFee: Number(d.serviceFee ?? 0),
+          deposit: Number(d.deposit ?? 0),
+          totalAmount: Number(d.totalAmount ?? 0),
+          notes: d.notes ? String(d.notes) : undefined,
+          status: String(d.status ?? 'pending'),
           paymentStatus: d.paymentStatus === 'paid' ? 'paid' : 'unpaid',
-          createdAt: d.createdAt?.toDate?.()?.toISOString() || d.createdAt || new Date().toISOString(),
+          createdAt: d.createdAt?.toDate?.()?.toISOString() || String(d.createdAt ?? new Date().toISOString()),
           updatedAt: d.updatedAt?.toDate?.()?.toISOString(),
-          guestClientId: d.guestClientId,
+          guestClientId: d.guestClientId ? String(d.guestClientId) : undefined,
         } as Booking);
       });
-      setBookings(data);
-      setBookingsLoading(false);
+      if (mountedRef.current) {
+        setBookings(data);
+        setBookingsLoading(false);
 
-      const elapsed = Date.now() - (aptLoadStart || 0);
-      const remaining = Math.max(0, MIN_LOAD_MS - elapsed);
-      setTimeout(() => setAptLoading(false), remaining);
+        const elapsed = Date.now() - (aptLoadStartRef.current || 0);
+        const remaining = Math.max(0, MIN_LOAD_MS - elapsed);
+        setTimeout(() => setAptLoading(false), remaining);
+      }
     }, (err) => {
+      if (!mountedRef.current) return;
       console.error('Calendar bookings error:', err);
       setBookings([]);
       setBookingsLoading(false);
@@ -147,29 +158,42 @@ export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) 
       where('apartmentId', '==', selectedAptId)
     );
     const cunsub = onSnapshot(cq, (snap) => {
+      if (!mountedRef.current) return;
       const data: {id: string; apartmentId: string; startDate: string; endDate: string; note?: string; createdAt?: any}[] = [];
       snap.forEach((d) => {
         const v = d.data() as any;
         data.push({
           id: d.id,
-          apartmentId: v.apartmentId || '',
-          startDate: v.startDate || '',
-          endDate: v.endDate || '',
-          note: v.note || '',
+          apartmentId: String(v.apartmentId ?? ''),
+          startDate: String(v.startDate ?? ''),
+          endDate: String(v.endDate ?? ''),
+          note: v.note ? String(v.note) : undefined,
           createdAt: v.createdAt,
         });
       });
       data.sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
-      setClosures(data);
-      setClosuresLoading(false);
+      if (mountedRef.current) {
+        setClosures(data);
+        setClosuresLoading(false);
+      }
     }, (err) => {
+      if (!mountedRef.current) return;
       console.error('Closures error:', err);
       setClosures([]);
       setClosuresLoading(false);
     });
 
-    return () => { unsub(); cunsub(); };
-  }, [selectedAptId, year, month, aptLoadStart]);
+    return () => {
+      const result1 = unsub();
+      if (result1 && typeof (result1 as Promise<void>).catch === 'function') {
+        (result1 as Promise<void>).catch(() => {});
+      }
+      const result2 = cunsub();
+      if (result2 && typeof (result2 as Promise<void>).catch === 'function') {
+        (result2 as Promise<void>).catch(() => {});
+      }
+    };
+  }, [selectedAptId, year, month]);
 
   const firstOfMonth = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -194,7 +218,7 @@ export const ApartmentCalendar: React.FC<ApartmentCalendarProps> = ({ onBack }) 
     const blocks: BookingBlock[] = [];
     const rowTracker: Record<string, number> = {};
 
-    bookings.forEach(booking => {
+    bookings.forEach((booking, idx) => {
       const checkIn = new Date(booking.checkInDate + 'T00:00:00');
       const checkOut = new Date(booking.checkOutDate + 'T00:00:00');
       const current = new Date(checkIn);
